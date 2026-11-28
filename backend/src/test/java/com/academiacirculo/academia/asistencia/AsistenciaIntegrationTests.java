@@ -230,6 +230,32 @@ class AsistenciaIntegrationTests {
             jdbc.update("DELETE FROM usuarios WHERE id=?",apoderadoUsuario);
         }
     }
+    @Test void registroGeneraClaveInicialYNoLaExponeEnFicha() throws Exception {
+        var sec=secretaria();
+        UUID nuevoUsuario=null,nuevoEstudiante=null;
+        String codigo="AUTO-"+UUID.randomUUID().toString().substring(0,8).toUpperCase(java.util.Locale.ROOT);
+        String celular="9"+String.format("%08d",new java.security.SecureRandom().nextInt(100000000));
+        try {
+            String body="{\"codigoEstudiante\":\""+codigo+"\",\"ficha\":{\"nombres\":\"Alumno\",\"apellidos\":\"Temporal\",\"fechaNacimiento\":\"2000-01-01\",\"correo\":\""+codigo+"@example.test\",\"celular\":\""+celular+"\",\"direccionReferencial\":\"Dirección de prueba\",\"sigueTratamientoMedico\":false}}";
+            var res=post(sec,"/api/secretaria/estudiantes",body);
+            assertEquals(201,res.statusCode(),res.body());
+            String temporal=res.body().split("\"passwordTemporal\":\"")[1].split("\"")[0];
+            assertEquals(24,temporal.length());
+            nuevoEstudiante=jdbc.queryForObject("SELECT id FROM estudiantes WHERE codigo_estudiante=?",UUID.class,codigo);
+            nuevoUsuario=jdbc.queryForObject("SELECT usuario_id FROM estudiantes WHERE id=?",UUID.class,nuevoEstudiante);
+            assertTrue(encoder.matches(temporal,jdbc.queryForObject("SELECT password_hash FROM usuarios WHERE id=?",String.class,nuevoUsuario)));
+            assertTrue(res.headers().firstValue("Cache-Control").orElse("").contains("no-store"));
+            var ficha=sec.send(HttpRequest.newBuilder(URI.create(base()+"/api/secretaria/estudiantes/"+nuevoEstudiante+"/ficha")).GET().build(),HttpResponse.BodyHandlers.ofString());
+            assertEquals(200,ficha.statusCode());assertFalse(ficha.body().contains(temporal));assertFalse(ficha.body().contains("passwordTemporal"));
+            var client=cliente();
+            var acceso=post(client,"/api/auth/login-celular","{\"tipoAcceso\":\"ALUMNO\",\"celular\":\""+celular+"\",\"password\":\""+temporal+"\"}");
+            assertEquals(200,acceso.statusCode(),acceso.body());assertTrue(acceso.body().contains("\"debeCambiarPassword\":true"));
+            assertEquals(403,post(client,"/api/estudiante/mi-qr","{}").statusCode());
+        } finally {
+            if(nuevoEstudiante!=null)jdbc.update("DELETE FROM estudiantes WHERE id=?",nuevoEstudiante);
+            if(nuevoUsuario!=null)jdbc.update("DELETE FROM usuarios WHERE id=?",nuevoUsuario);
+        }
+    }
     HttpClient cliente() {
         return HttpClient.newBuilder().cookieHandler(new CookieManager(null,CookiePolicy.ACCEPT_ALL)).build();
     }

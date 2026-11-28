@@ -15,6 +15,7 @@ type Apoderado = {
 }
 
 type AlumnoRegistrado = {
+  passwordTemporal?: string
   estudianteId: string
   codigoEstudiante: string
   nombres: string
@@ -91,7 +92,6 @@ export default function RegistrarAlumno({
 }: Props) {
   const dialogo = useRef<HTMLDialogElement>(null)
   const formulario = useRef<HTMLFormElement>(null)
-  const passwordInput = useRef<HTMLInputElement>(null)
   const enviando = useRef(false)
   const modificado = useRef(false)
 
@@ -200,7 +200,6 @@ const [avisoApoderado, setAvisoApoderado] = useState('')
     const datos = new FormData(evento.currentTarget)
     const texto = (nombre: string) => String(datos.get(nombre) ?? '').trim()
 
-    const passwordTemporal = String(datos.get('passwordTemporal') ?? '')
     const ficha = {
       nombres: texto('nombres'),
       apellidos: texto('apellidos'),
@@ -222,11 +221,6 @@ const [avisoApoderado, setAvisoApoderado] = useState('')
       return
     }
 
-    if (new TextEncoder().encode(passwordTemporal).length > 72) {
-      setError('La contraseña temporal no debe superar 72 bytes UTF-8.')
-      return
-    }
-
     if (seleccionado && !parentesco) {
       setError('Selecciona el parentesco del apoderado.')
       return
@@ -234,7 +228,6 @@ const [avisoApoderado, setAvisoApoderado] = useState('')
 
     const solicitud = {
       codigoEstudiante: texto('codigoEstudiante'),
-      passwordTemporal,
       ficha,
       ...(seleccionado
         ? {
@@ -250,7 +243,7 @@ const [avisoApoderado, setAvisoApoderado] = useState('')
     setGuardando(true)
 
     try {
-      const resultado = await enviar<AlumnoRegistrado>(
+      const resultado = await enviar<{ ficha: AlumnoRegistrado; passwordTemporal: string }>(
         '/api/secretaria/estudiantes',
         solicitud,
       )
@@ -258,7 +251,7 @@ const [avisoApoderado, setAvisoApoderado] = useState('')
       // Limpiar los datos del formulario después del registro.
       formulario.current?.reset()
       modificado.current = false
-      setRegistrado(resultado)
+      setRegistrado({ ...resultado.ficha, passwordTemporal: resultado.passwordTemporal })
       onRegistrado()
     } catch (fallo) {
       setError(
@@ -267,7 +260,6 @@ const [avisoApoderado, setAvisoApoderado] = useState('')
           : mensajeError(fallo),
       )
     } finally {
-      if (passwordInput.current) passwordInput.current.value = ''
       enviando.current = false
       setGuardando(false)
     }
@@ -312,6 +304,9 @@ const [avisoApoderado, setAvisoApoderado] = useState('')
               Código: <strong>{registrado.codigoEstudiante}</strong>
             </p>
             <p>La cuenta y la ficha se guardaron correctamente.</p>
+            <p>Entrega esta contraseña únicamente al alumno. Se muestra al completar este registro.</p>
+            {registrado.passwordTemporal && <p><code>{registrado.passwordTemporal}</code></p>}
+            <p>Si cierras sin entregarla, puedes restablecerla desde la ficha.</p>
             <p>
               El alumno deberá cambiar su contraseña temporal al ingresar.
             </p>
@@ -375,23 +370,7 @@ const [avisoApoderado, setAvisoApoderado] = useState('')
                 </select>
               </div>
 
-              <div>
-                <label htmlFor="ra-password">Contraseña temporal</label>
-                <input
-                  ref={passwordInput}
-                  id="ra-password"
-                  name="passwordTemporal"
-                  type="password"
-                  autoComplete="new-password"
-                  minLength={12}
-                  maxLength={64}
-                  required
-                  aria-describedby="ra-password-ayuda"
-                />
-                <small id="ra-password-ayuda" className="ayuda">
-                  Entre 12 y 64 caracteres.
-                </small>
-              </div>
+              <p className="fe-ayuda">El sistema generará una contraseña temporal al registrar al alumno.</p>
 
               <section className="ra-apoderado fe-ancho-completo">
                 <h3>Apoderado</h3>

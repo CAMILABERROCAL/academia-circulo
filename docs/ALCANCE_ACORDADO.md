@@ -62,7 +62,7 @@ Entrega prevista: 2/12/2026. Alojamiento exclusivamente gratuito.
 
 ## Plan de entrega y estado
 
-1. Acceso: ajuste celular/correo implementado en rama; validación registrada en el commit correspondiente. Unicidad de celulares en altas/cambios concurrentes y gestión de cuentas pendientes.
+1. Acceso: ajuste celular/correo implementado en rama; validación registrada en el commit correspondiente. Unicidad de celulares y gestión de cuentas implementadas en el tercer bloque.
 2. Roles y matrícula: trasladar director a secretaría, altas/bajas personal, restablecer claves, cambiar/renovar/retirar matrícula.
 3. Pagos: mensualidades, becas, cobros, restricciones, constancia PDF.
 4. Asistencia: adaptar implementación inicial de QR temporal a fijo; 15 minutos, permisos, deuda, marcación manual, justificaciones y consulta mensual.
@@ -98,4 +98,13 @@ La base original tiene autenticación, ficha de alumno, vínculos de apoderados,
 - Secretaría restablece claves desde ficha de alumno y listado de apoderados. Clave aleatoria temporal de 24 caracteres, guardada como hash BCrypt, respuesta no-store, cambio obligatorio y cierre de sesiones anteriores. Auditoría sin contraseñas.
 - V25 garantiza celular único entre alumnos, normalizando prefijo +51; funciona en altas, cambios y asignaciones de rol. No impide que apoderado/personal comparta el número. Duplicados anteriores requieren regularización antes de migrar, no se borran automáticamente.
 - 25 pruebas backend aprobadas con PostgreSQL 17.6, incluida invalidación real de sesiones, restricción por rol, restablecimiento de alumno/apoderado y unicidad en base de datos. Frontend build/lint aprobados; flujo de activación revisado en navegador con API simulada.
-- Pendiente: generación automática de la primera contraseña al registrar alumno (por ahora el formulario la solicita), módulos de pagos/becas, asistencia definitiva, notas/ranking, reportes y publicación.
+- Pendiente: módulos de pagos/becas, asistencia definitiva, notas/ranking, reportes y publicación.
+
+
+## Cuarto bloque: clave inicial automática del alumno
+
+- Registro genera una clave aleatoria de 24 caracteres en el servidor y guarda únicamente su hash BCrypt. Secretaría recibe la clave al confirmar el alta; consultas posteriores de la ficha no la exponen.
+- Formulario ya no solicita una clave manual. El alumno debe cambiar la contraseña al ingresar; si secretaría cierra la confirmación antes de entregarla, puede restablecerla desde la ficha.
+- Respuesta de alta con Cache-Control no-store. Respuesta nueva: ficha y passwordTemporal; frontend y backend deben actualizarse juntos.
+- 26 pruebas backend aprobadas con PostgreSQL 17.6 y Java 25, incluyendo alta por HTTP, verificación del hash, ingreso con clave generada, cambio obligatorio y ausencia de clave en consultas de ficha.
+- Frontend build/lint aprobados; flujo de alta y entrega de clave revisado en Chromium con API simulada. Sin despliegue ni pruebas en cámara física todavía.
