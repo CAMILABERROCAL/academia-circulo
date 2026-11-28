@@ -24,20 +24,6 @@ public record LoginCelularRequest(
 ) {
 
     @JsonIgnore
-    @AssertTrue(message = "El código de alumno es obligatorio para alumnos.")
-    public boolean isCodigoAlumnoValido() {
-        if (tipoAcceso == null) {
-            return true;
-        }
-
-        if (tipoAcceso == TipoAcceso.ALUMNO) {
-            return codigoAlumno != null && !codigoAlumno.isBlank();
-        }
-
-        return codigoAlumno == null || codigoAlumno.isBlank();
-    }
-
-    @JsonIgnore
     @AssertTrue(message = "La contraseña no debe superar 72 bytes UTF-8.")
     public boolean isPasswordDentroDelLimite() {
         return password == null

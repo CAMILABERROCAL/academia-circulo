@@ -30,9 +30,7 @@ export default function App() {
   const [aviso, setAviso] = useState('')
 
   const [tipoAcceso, setTipoAcceso] = useState<TipoAcceso>('ALUMNO')
-  const [usarUsuario, setUsarUsuario] = useState(false)
   const [identificador, setIdentificador] = useState('')
-  const [codigoAlumno, setCodigoAlumno] = useState('')
   const [password, setPassword] = useState('')
   const [visible, setVisible] = useState(false)
 
@@ -61,9 +59,7 @@ export default function App() {
 
   function cambiarTipo(tipo: TipoAcceso) {
     setTipoAcceso(tipo)
-    setUsarUsuario(false)
     setIdentificador('')
-    setCodigoAlumno('')
     setPassword('')
     setVisible(false)
     setError('')
@@ -77,7 +73,7 @@ export default function App() {
     setOcupado(true)
 
     try {
-      const accesoConUsuario = tipoAcceso === 'PERSONAL' && usarUsuario
+      const accesoConUsuario = tipoAcceso !== 'ALUMNO'
 
       const datos = accesoConUsuario
         ? {
@@ -88,9 +84,7 @@ export default function App() {
             tipoAcceso,
             celular: identificador.trim(),
             password,
-            ...(tipoAcceso === 'ALUMNO'
-              ? { codigoAlumno: codigoAlumno.trim() }
-              : {}),
+
           }
 
       const resultado = await enviar<Sesion>(
@@ -182,7 +176,7 @@ export default function App() {
     return <PanelPortero key={sesion.usuarioId} sesion={sesion} ocupado={ocupado} errorSesion={error} onSalir={salir} />
   }
 
-  const accesoConUsuario = tipoAcceso === 'PERSONAL' && usarUsuario
+  const accesoConUsuario = tipoAcceso !== 'ALUMNO'
 
   if (
     !cargando &&
@@ -412,55 +406,24 @@ export default function App() {
                   <option value="PERSONAL">Personal de la academia</option>
                 </select>
 
-                {tipoAcceso === 'PERSONAL' && (
-                  <label className="opcion-usuario">
-                    <input
-                      type="checkbox"
-                      checked={usarUsuario}
-                      onChange={(evento) => {
-                        setUsarUsuario(evento.target.checked)
-                        setIdentificador('')
-                        setPassword('')
-                        setError('')
-                      }}
-                    />
-                    Ingresar con nombre de usuario
-                  </label>
-                )}
-
                 <label htmlFor="identificador">
-                  {accesoConUsuario ? 'Nombre de usuario' : 'Número de celular'}
+                  {accesoConUsuario ? 'Correo electrónico' : 'Número de celular'}
                 </label>
                 <input
                   id="identificador"
-                  type={accesoConUsuario ? 'text' : 'tel'}
+                  type={accesoConUsuario ? 'email' : 'tel'}
                   autoComplete="username"
-                  placeholder={accesoConUsuario ? 'Tu usuario' : '9 dígitos o +51'}
+                  placeholder={accesoConUsuario ? 'Tu correo electrónico' : '9 dígitos o +51'}
                   pattern={
                     accesoConUsuario
                       ? undefined
                       : String.raw`(?:\+51)?9[0-9]{8}`
                   }
-                  maxLength={accesoConUsuario ? 80 : 12}
+                  maxLength={accesoConUsuario ? 254 : 12}
                   required
                   value={identificador}
                   onChange={(evento) => setIdentificador(evento.target.value)}
                 />
-
-                {tipoAcceso === 'ALUMNO' && (
-                  <>
-                    <label htmlFor="codigo-alumno">Código del alumno</label>
-                    <input
-                      id="codigo-alumno"
-                      type="text"
-                      maxLength={30}
-                      required
-                      placeholder="Tu código de estudiante"
-                      value={codigoAlumno}
-                      onChange={(evento) => setCodigoAlumno(evento.target.value)}
-                    />
-                  </>
-                )}
 
                 <label htmlFor="password">Contraseña</label>
                 <div className="campo-password">

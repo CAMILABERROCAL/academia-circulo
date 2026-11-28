@@ -1,0 +1,81 @@
+# Academia Círculo — alcance acordado el 28/11/2026
+
+Este documento describe requisitos, no una declaración de funcionalidad terminada.
+Prevalece sobre las reglas anteriores de QR temporal, director y acceso por celular más código.
+Entrega prevista: 2/12/2026. Alojamiento exclusivamente gratuito.
+
+## Acceso y actores
+
+- Alumno: celular peruano único y contraseña, sin código adicional. Secretaría puede actualizar el número sin cambiar cuenta, QR o historial.
+- Administrador, secretaría, portero y apoderado: correo y contraseña.
+- Contraseña temporal generada al registrar alumno, cambio obligatorio al primer ingreso. Secretaría restablece claves de alumnos/apoderados.
+- Administrador crea/desactiva cuentas de secretaría y portero. Para datos operativos consulta y exporta; no registra pagos, notas ni horarios.
+- Eliminar director del funcionamiento y trasladar gestión académica a secretaría conservando datos anteriores.
+- Apoderado con cuenta propia, opcional para alumnos adultos. Puede tener varios hijos y seleccionar cuál consultar; jamás consultar alumnos ajenos.
+
+## Matrícula y horarios
+
+- Una matrícula activa por alumno. Opciones anual, semestral y escolar.
+- Secretaría cambia de ciclo conservando pago del mes y porcentaje/motivo de beca; sin segundo cobro.
+- Al finalizar: secretaría elige Continúa (selecciona nuevo ciclo) o Se retira. No retirar automáticamente.
+- Retiro detiene cargos futuros, conserva deudas e historial. Retorno con misma cuenta y QR.
+- Horarios precargados de lunes a viernes según las tablas proporcionadas. Anual/semestral 08–13 y 16–20, receso 13–16. Escolar 16–20. Examen general viernes 18–20.
+- Cambios excepcionales de horario por secretaría. Calendario de feriados fuera de esta versión.
+
+## Mensualidades y pagos
+
+- Sin cobro por matrícula. Tarifa mensual inicial S/300, editable sin reescribir meses anteriores.
+- Media beca 50%, cuarto de beca 25%. Por economía dura el ciclo; por rendimiento secretaría decide cada mensualidad. Beca se mantiene al cambiar de ciclo.
+- Primera mensualidad proporcional: ajuste manual de secretaría con motivo, según días restantes. No pagos parciales.
+- Vence fin de mes, tolerancia hasta día 5 del siguiente; mora desde día 6.
+- Tabla de alumnos con acción Registrar pago. Efectivo, transferencia bancaria, Yape o Plin. No exigir número de operación bancario.
+- Constancia interna PDF con identificador generado, alumno, período, monto, medio, fecha y responsable; no comprobante tributario.
+- No devoluciones ni traslado de pagos entre alumnos. Corrección/anulación de registro erróneo con motivo y trazabilidad.
+- Secretaría y administrador ven historial completo. Familia solo monto total pendiente: apoderado si existe; alumno si no tiene apoderado. Sin historial, PDF ni pago online en esos portales.
+- Mora bloquea registro de entrada y restringe portal del alumno a aviso/regularización. Portero muestra Pago pendiente: acudir a secretaría, no Alumno no encontrado. Desbloqueo al regularizar. Apoderado conserva acceso.
+
+## Asistencia
+
+- QR fijo único, se conserva al renovar matrícula, imprimible por alumno y secretaría. Sin regeneración en panel.
+- Portero usa cámara trasera del celular; no foto del alumno. Alternativa búsqueda por celular, con las mismas validaciones y trazabilidad de marcación manual.
+- Una entrada inicial y una salida definitiva por día. No escanear almuerzo. Salida anticipada definitiva permitida.
+- Tolerancia 15 minutos; tardanza no impide ingreso. Si llega solo por la tarde en anual/semestral, entrada tardía.
+- Sin entrada al cierre del día programado: falta. Entrada sin salida: conservar entrada, salida vacía.
+- Secretaría corrige/justifica faltas y tardanzas, conservando original, motivo, autor y fecha. Justificación visible para alumno/apoderado.
+- Alumno y apoderado solo ven asistencia del mes actual. Historial conservado. Solo administrador exporta asistencia Excel.
+
+## Notas y ranking
+
+- Una nota general semanal 0–2000, sin notas por curso.
+- Secretaría ingresa en tabla, primero borrador. Exigir nota de TODOS antes de publicar; ausencia al examen = cero explícito, pendiente no equivale a cero.
+- Publicación conjunta por ciclo, definitiva sin edición posterior. Siguiente semana nuevo borrador, no reutilizar notas anteriores.
+- Ranking por ciclo, empates comparten puesto. Cambios de ciclo aplican desde próxima publicación, sin alterar ranking publicado.
+- Alumno/apoderado ven solo nota y puesto propios actuales. Secretaría no ve ranking. Administrador ve ranking completo e historial.
+- Conservar notas y ranking históricos para administrador aunque el portal muestre la semana vigente.
+- Excel de notas para secretaría sin puestos; administrador con ranking.
+
+## Reportes y despliegue
+
+- Dashboard administrador: alumnos, matrículas, ingresos por medio, deudas, asistencia y ranking. Gráficos y filtros mensuales/año. No borrar historia al cambiar mes.
+- Reportes Excel de pagos, deudas, matrícula y asistencia solo administrador; notas también secretaría. Apache POI.
+- Render para web/backend y Neon para PostgreSQL: propuesta gratuita, aún no desplegada. HTTPS y pruebas de cámara física pendientes.
+
+## Plan de entrega y estado
+
+1. Acceso: ajuste celular/correo implementado en rama; validación registrada en el commit correspondiente. Unicidad de celulares en altas/cambios concurrentes y gestión de cuentas pendientes.
+2. Roles y matrícula: trasladar director a secretaría, altas/bajas personal, restablecer claves, cambiar/renovar/retirar matrícula.
+3. Pagos: mensualidades, becas, cobros, restricciones, constancia PDF.
+4. Asistencia: adaptar implementación inicial de QR temporal a fijo; 15 minutos, permisos, deuda, marcación manual, justificaciones y consulta mensual.
+5. Notas y ranking: publicación, historial y exportación.
+6. Dashboard/exportaciones, pruebas integradas de todos los perfiles, despliegue y cámara física.
+7. Actualizar Word y PPT únicamente con comportamiento implementado y evidencias reales.
+
+La base original tiene autenticación, ficha de alumno, vínculos de apoderados, ciclos/turnos/horarios y registro/consulta de matrícula. La rama de asistencia añade escáner y marcación básica, pero aún usa reglas anteriores. Tener tablas de pagos/notas no equivale a tener esos módulos implementados.
+
+## Validación del primer bloque: acceso (28/11/2026)
+
+- Backend: 16 pruebas aprobadas, cero errores, con Java 25 y PostgreSQL 17.6; incluye 5 casos nuevos de acceso y los casos previos de asistencia.
+- Verificado por HTTP: alumno sin código adicional, prefijo +51, rechazo de correo/usuario para alumno, acceso por correo de los otros cuatro roles, rechazo de celular para esos roles, contraseña incorrecta y rechazo de celulares duplicados antiguos.
+- Frontend: `npm run build` y `npm run lint` aprobados.
+- Este bloque no migra cuentas existentes sin correo ni resuelve celulares duplicados; esos datos requieren regularización. No elimina los datos existentes ni altera V1–V23.
+- No desplegado, no comprobado aún en celular físico.

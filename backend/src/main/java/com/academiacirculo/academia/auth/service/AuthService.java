@@ -52,18 +52,17 @@ public class AuthService {
                 this.usuarioRepository = usuarioRepository;
         }
 
-        // Acceso actual, conservado durante la transición.
+        // Correo para personal y apoderados; el alumno accede por celular.
         public SesionResponse iniciarSesion(
                         LoginRequest loginRequest,
                         HttpServletRequest request,
                         HttpServletResponse response) {
 
+                var usuario = usuarioRepository.findByCorreoIgnoreCase(loginRequest.identificador().trim())
+                                .orElseThrow(() -> new BadCredentialsException("Credenciales inválidas."));
                 return autenticarYCrearSesion(
-                                loginRequest.identificador().trim(),
-                                loginRequest.password(),
-                                null,
-                                request,
-                                response);
+                                usuario.getNombreUsuario(), loginRequest.password(), usuario.getId(),
+                                false, request, response);
         }
 
         public SesionResponse iniciarSesionPorCelular(
@@ -72,6 +71,9 @@ public class AuthService {
                         HttpServletResponse response) {
 
                 try {
+                        if (solicitud.tipoAcceso() != com.academiacirculo.academia.auth.dto.TipoAcceso.ALUMNO) {
+                                throw new BadCredentialsException("Credenciales inválidas.");
+                        }
                         List<UUID> candidatos = accesoCelularRepository.buscarCandidatos(
                                         solicitud.tipoAcceso(),
                                         solicitud.celular(),
@@ -94,6 +96,7 @@ public class AuthService {
                                         nombreUsuario,
                                         solicitud.password(),
                                         usuarioId,
+                                        true,
                                         request,
                                         response);
 
@@ -107,6 +110,7 @@ public class AuthService {
                         String identificador,
                         String password,
                         UUID usuarioEsperado,
+                        boolean accesoAlumno,
                         HttpServletRequest request,
                         HttpServletResponse response) {
 
@@ -131,6 +135,15 @@ public class AuthService {
 
                                 throw new BadCredentialsException(
                                                 "Credenciales inválidas.");
+                        }
+
+                        boolean esAlumno = autenticacion.getAuthorities().stream()
+                                        .anyMatch(a -> a.getAuthority().equals("ROLE_ESTUDIANTE"));
+                        boolean esPersonalOApoderado = autenticacion.getAuthorities().stream()
+                                        .anyMatch(a -> List.of("ROLE_ADMIN", "ROLE_SECRETARIA", "ROLE_PORTERO", "ROLE_APODERADO")
+                                                        .contains(a.getAuthority()));
+                        if (accesoAlumno != esAlumno || (!accesoAlumno && !esPersonalOApoderado)) {
+                                throw new BadCredentialsException("Credenciales inválidas.");
                         }
 
                         sessionAuthenticationStrategy.onAuthentication(

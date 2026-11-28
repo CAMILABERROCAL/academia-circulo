@@ -43,10 +43,6 @@ public interface UsuarioRepository
                         SELECT DISTINCT u
                         FROM Usuario u
                         WHERE LOWER(u.nombreUsuario) = LOWER(:identificador)
-                           OR (
-                               u.correo IS NOT NULL
-                               AND LOWER(u.correo) = LOWER(:identificador)
-                           )
                         """)
         Optional<Usuario> buscarParaAutenticacion(
                         @Param("identificador") String identificador);

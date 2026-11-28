@@ -113,10 +113,57 @@ class AsistenciaIntegrationTests {
         assertEquals(200,post(alumno,"/api/estudiante/mi-qr","{}").statusCode());
         assertEquals(403,post(alumno,"/api/portero/marcaciones","{\"token\":\""+service.generar(usuario).contenido()+"\",\"tipo\":\"ENTRADA\"}").statusCode());
     }
+    HttpClient cliente() {
+        return HttpClient.newBuilder().cookieHandler(new CookieManager(null,CookiePolicy.ACCEPT_ALL)).build();
+    }
+    @Test void alumnoIngresaSoloConCelularSinCodigo() throws Exception {
+        jdbc.update("UPDATE usuarios SET telefono='987654321' WHERE id=?", usuario);
+        var respuesta=post(cliente(),"/api/auth/login-celular",
+                "{\"tipoAcceso\":\"ALUMNO\",\"celular\":\"+51987654321\",\"password\":\""+clave+"\"}");
+        assertEquals(200,respuesta.statusCode(),respuesta.body());
+    }
+    @Test void alumnoNoIngresaPorCorreoNiUsuario() throws Exception {
+        jdbc.update("UPDATE usuarios SET correo=? WHERE id=?",usuario+"@example.test",usuario);
+        for (String identificador : List.of(usuario.toString(),usuario+"@example.test")) {
+            assertEquals(401,post(cliente(),"/api/auth/login","{\"identificador\":\""+identificador+"\",\"password\":\""+clave+"\"}").statusCode());
+        }
+    }
+    @Test void personalYApoderadoIngresanPorCorreoNoPorCelular() throws Exception {
+        jdbc.update("UPDATE usuarios SET correo=?,telefono='987654322' WHERE id=?",portero+"@example.test",portero);
+        for (String rol : List.of("ROLE_ADMIN","ROLE_SECRETARIA","ROLE_PORTERO","ROLE_APODERADO")) {
+            jdbc.update("DELETE FROM usuario_roles WHERE usuario_id=?",portero);
+            jdbc.update("INSERT INTO usuario_roles(usuario_id,rol_id) SELECT ?,id FROM roles WHERE codigo=?",portero,rol);
+            assertEquals(200,post(cliente(),"/api/auth/login","{\"identificador\":\""+portero+"@EXAMPLE.TEST\",\"password\":\""+clave+"\"}").statusCode());
+            for (String tipo : List.of("PERSONAL","APODERADO","ALUMNO")) {
+                assertEquals(401,post(cliente(),"/api/auth/login-celular","{\"tipoAcceso\":\""+tipo+"\",\"celular\":\"987654322\",\"password\":\""+clave+"\"}").statusCode());
+            }
+        }
+    }
+    @Test void credencialesIncorrectasNoCreanSesion() throws Exception {
+        jdbc.update("UPDATE usuarios SET telefono='987654321' WHERE id=?",usuario);
+        var client=cliente();
+        assertEquals(401,post(client,"/api/auth/login-celular","{\"tipoAcceso\":\"ALUMNO\",\"celular\":\"987654321\",\"password\":\"incorrecta\"}").statusCode());
+        assertEquals(401,client.send(HttpRequest.newBuilder(URI.create(base()+"/api/auth/me")).GET().build(),HttpResponse.BodyHandlers.ofString()).statusCode());
+    }
+    @Test void duplicadosAntiguosDeCelularSeRechazan() throws Exception {
+        jdbc.update("UPDATE usuarios SET telefono='987654321' WHERE id IN (?,?)",usuario,portero);
+        jdbc.update("INSERT INTO usuario_roles(usuario_id,rol_id) SELECT ?,id FROM roles WHERE codigo='ROLE_ESTUDIANTE'",portero);
+        assertEquals(401,post(cliente(),"/api/auth/login-celular","{\"tipoAcceso\":\"ALUMNO\",\"celular\":\"987654321\",\"password\":\""+clave+"\"}").statusCode());
+    }
     String base(){return "http://127.0.0.1:"+port;}
     HttpClient login(UUID id) throws Exception {
         var client=HttpClient.newBuilder().cookieHandler(new CookieManager(null,CookiePolicy.ACCEPT_ALL)).build();
-        var res=post(client,"/api/auth/login","{\"identificador\":\""+id+"\",\"password\":\""+clave+"\"}");
+        String path, body;
+        if (id.equals(usuario)) {
+            jdbc.update("UPDATE usuarios SET telefono='987654321' WHERE id=?", id);
+            path="/api/auth/login-celular";
+            body="{\"tipoAcceso\":\"ALUMNO\",\"celular\":\"987654321\",\"password\":\""+clave+"\"}";
+        } else {
+            jdbc.update("UPDATE usuarios SET correo=? WHERE id=?", id+"@example.test", id);
+            path="/api/auth/login";
+            body="{\"identificador\":\""+id+"@example.test\",\"password\":\""+clave+"\"}";
+        }
+        var res=post(client,path,body);
         assertEquals(200,res.statusCode(),res.body()); return client;
     }
     HttpResponse<String> post(HttpClient client,String path,String json) throws Exception {
