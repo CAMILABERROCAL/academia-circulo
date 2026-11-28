@@ -1,3 +1,4 @@
+import RestablecerClave from './RestablecerClave'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { consultar, ErrorApi } from '../lib/api'
@@ -259,6 +260,7 @@ export default function ListadoApoderados() {
                       <td>{apoderado.celular || 'Sin registrar'}</td>
                       <td>{apoderado.estado}</td>
                                             <td>
+                        <RestablecerClave perfilId={apoderado.apoderadoId} tipo="apoderados" />
                         <button
                           type="button"
                           className="ps-boton-secundario"

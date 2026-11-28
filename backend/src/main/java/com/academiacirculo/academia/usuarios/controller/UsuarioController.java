@@ -30,6 +30,14 @@ public class UsuarioController {
     public ResponseEntity<UsuarioResponse> crearUsuario(
             @Valid @RequestBody CrearUsuarioRequest solicitud) {
 
+        if (solicitud.rol() != com.academiacirculo.academia.usuarios.model.CodigoRol.ROLE_SECRETARIA
+                && solicitud.rol() != com.academiacirculo.academia.usuarios.model.CodigoRol.ROLE_PORTERO) {
+            throw new IllegalArgumentException("Desde administración solo puedes crear secretarias y porteros.");
+        }
+        if (solicitud.correo() == null || solicitud.correo().isBlank()) {
+            throw new IllegalArgumentException("El correo de acceso es obligatorio.");
+        }
+
         UsuarioResponse usuarioCreado = usuarioService.crear(solicitud);
 
         return ResponseEntity.status(HttpStatus.CREATED)

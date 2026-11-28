@@ -1,3 +1,4 @@
+import RestablecerClave from './RestablecerClave'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { consultar, enviar, ErrorApi } from '../lib/api'
@@ -479,6 +480,7 @@ export default function FichaEstudiante({
 
 {ficha && !cargando && !errorCarga && !editando && (
   <>
+    <RestablecerClave perfilId={estudianteId} tipo="estudiantes" />
     <MatriculaActual
       key={`matricula-${estudianteId}-${intento}`}
       estudianteId={estudianteId}

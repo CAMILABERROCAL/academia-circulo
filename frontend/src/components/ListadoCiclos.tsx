@@ -109,7 +109,7 @@ export default function ListadoCiclos({
         <div className="ps-tarjeta-cabecera">
           <div>
             <h2 id="titulo-ciclos">Listado de ciclos</h2>
-            <p>Los ciclos son creados por el administrador.</p>
+            <p>Los ciclos son gestionados por secretaría.</p>
           </div>
           <button
             type="button"
@@ -150,7 +150,7 @@ export default function ListadoCiclos({
               </strong>
               <p>
                 {pagina === 0
-                  ? 'Los ciclos aparecerán cuando el administrador los registre.'
+                  ? 'Los ciclos aparecerán cuando secretaría los registre.'
                   : 'Puedes volver a la página anterior.'}
               </p>
             </div>

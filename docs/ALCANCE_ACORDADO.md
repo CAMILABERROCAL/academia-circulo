@@ -90,3 +90,12 @@ La base original tiene autenticación, ficha de alumno, vínculos de apoderados,
 - Pruebas backend: 21 aprobadas con PostgreSQL, incluyendo retiro y retorno, cambio/continuidad, rechazo de solicitudes desactualizadas, rollback ante destino inválido y restricción del administrador.
 - Frontend: build y lint aprobados. Prueba de interfaz en Chromium con API simulada: apertura de gestión, motivo obligatorio y paso a selección del nuevo ciclo. Esta prueba no se presenta como evidencia de datos reales.
 - Pendiente: unir estos movimientos al módulo financiero para conservar becas/pago mensual y detener cargos tras retiro; ese módulo aún no está implementado. También quedan gestión de cuentas, claves, horarios precargados completos y módulos siguientes.
+
+## Tercer bloque: cuentas y recuperación de acceso
+
+- Administrador consulta/busca hasta 100 coincidencias de personal, crea exclusivamente secretarias/porteros con correo obligatorio y activa/desactiva esas cuentas. No puede usar esta operación sobre alumnos, administradores o cuentas de roles mezclados.
+- Cambios de estado conservan datos y cierran sesiones existentes. Cuenta inactiva no puede iniciar sesión.
+- Secretaría restablece claves desde ficha de alumno y listado de apoderados. Clave aleatoria temporal de 24 caracteres, guardada como hash BCrypt, respuesta no-store, cambio obligatorio y cierre de sesiones anteriores. Auditoría sin contraseñas.
+- V25 garantiza celular único entre alumnos, normalizando prefijo +51; funciona en altas, cambios y asignaciones de rol. No impide que apoderado/personal comparta el número. Duplicados anteriores requieren regularización antes de migrar, no se borran automáticamente.
+- 25 pruebas backend aprobadas con PostgreSQL 17.6, incluida invalidación real de sesiones, restricción por rol, restablecimiento de alumno/apoderado y unicidad en base de datos. Frontend build/lint aprobados; flujo de activación revisado en navegador con API simulada.
+- Pendiente: generación automática de la primera contraseña al registrar alumno (por ahora el formulario la solicita), módulos de pagos/becas, asistencia definitiva, notas/ranking, reportes y publicación.

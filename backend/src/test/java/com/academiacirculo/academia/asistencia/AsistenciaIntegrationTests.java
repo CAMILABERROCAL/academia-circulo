@@ -181,6 +181,55 @@ class AsistenciaIntegrationTests {
         assertEquals(200,client.send(HttpRequest.newBuilder(URI.create(base()+"/api/secretaria/ciclos/"+ciclo+"/turnos")).GET().build(),HttpResponse.BodyHandlers.ofString()).statusCode());
         assertEquals(409,post(client,rutaMovimiento(),movimiento("CAMBIO",ciclo,turno)).statusCode());
     }
+    @Test void secretariaRestableceClaveAlumnoYCierraSesionAnterior() throws Exception {
+        var alumno=login(usuario);
+        var sec=secretaria();
+        var res=post(sec,"/api/secretaria/estudiantes/"+estudiante+"/restablecer-password","{}");
+        assertEquals(200,res.statusCode(),res.body());
+        String temporal=res.body().split("\"passwordTemporal\":\"")[1].split("\"")[0];
+        assertTrue(temporal.length()>=12);
+        String hash=jdbc.queryForObject("SELECT password_hash FROM usuarios WHERE id=?",String.class,usuario);
+        assertTrue(encoder.matches(temporal,hash));
+        assertFalse(hash.contains(temporal));
+        assertEquals(true,jdbc.queryForObject("SELECT debe_cambiar_password FROM usuarios WHERE id=?",Boolean.class,usuario));
+        assertEquals(401,alumno.send(HttpRequest.newBuilder(URI.create(base()+"/api/auth/me")).GET().build(),HttpResponse.BodyHandlers.ofString()).statusCode());
+        var nuevo=cliente();
+        var acceso=post(nuevo,"/api/auth/login-celular","{\"tipoAcceso\":\"ALUMNO\",\"celular\":\"987654321\",\"password\":\""+temporal+"\"}");
+        assertEquals(200,acceso.statusCode(),acceso.body());
+        assertEquals(403,post(nuevo,"/api/estudiante/mi-qr","{}").statusCode());
+    }
+    @Test void administradorDesactivaPersonalYCierraSesionSinBorrarHistorial() throws Exception {
+        var guardia=login(portero);
+        UUID adminId=crearUsuario("ROLE_ADMIN");
+        try {
+            var admin=login(adminId);
+            assertEquals(204,post(admin,"/api/admin/personal/"+portero+"/estado","{\"activo\":false}").statusCode());
+            assertEquals("INACTIVO",jdbc.queryForObject("SELECT estado FROM usuarios WHERE id=?",String.class,portero));
+            assertEquals(401,guardia.send(HttpRequest.newBuilder(URI.create(base()+"/api/auth/me")).GET().build(),HttpResponse.BodyHandlers.ofString()).statusCode());
+            assertEquals(401,post(cliente(),"/api/auth/login","{\"identificador\":\""+portero+"@example.test\",\"password\":\""+clave+"\"}").statusCode());
+            assertEquals(204,post(admin,"/api/admin/personal/"+portero+"/estado","{\"activo\":true}").statusCode());
+            assertEquals(409,post(admin,"/api/admin/personal/"+adminId+"/estado","{\"activo\":false}").statusCode());
+            assertEquals(403,post(admin,"/api/secretaria/estudiantes/"+estudiante+"/restablecer-password","{}").statusCode());
+        } finally { jdbc.update("DELETE FROM usuarios WHERE id=?",adminId); }
+    }
+    @Test void secretariaNoPuedeDesactivarPersonalNiRestablecerOtroTipoDeCuenta() throws Exception {
+        var sec=secretaria();
+        assertEquals(403,post(sec,"/api/admin/personal/"+portero+"/estado","{\"activo\":false}").statusCode());
+        assertEquals(404,post(sec,"/api/secretaria/estudiantes/"+portero+"/restablecer-password","{}").statusCode());
+    }
+    @Test void secretariaRestableceApoderadoSinModificarPerfil() throws Exception {
+        UUID apoderadoUsuario=crearUsuario("ROLE_APODERADO"), perfil=UUID.randomUUID();
+        jdbc.update("INSERT INTO apoderados(id,usuario_id) VALUES (?,?)",perfil,apoderadoUsuario);
+        try {
+            var res=post(secretaria(),"/api/secretaria/apoderados/"+perfil+"/restablecer-password","{}");
+            assertEquals(200,res.statusCode(),res.body());
+            assertEquals(true,jdbc.queryForObject("SELECT debe_cambiar_password FROM usuarios WHERE id=?",Boolean.class,apoderadoUsuario));
+            assertEquals(apoderadoUsuario,jdbc.queryForObject("SELECT usuario_id FROM apoderados WHERE id=?",UUID.class,perfil));
+        } finally {
+            jdbc.update("DELETE FROM apoderados WHERE id=?",perfil);
+            jdbc.update("DELETE FROM usuarios WHERE id=?",apoderadoUsuario);
+        }
+    }
     HttpClient cliente() {
         return HttpClient.newBuilder().cookieHandler(new CookieManager(null,CookiePolicy.ACCEPT_ALL)).build();
     }
@@ -213,10 +262,11 @@ class AsistenciaIntegrationTests {
         assertEquals(401,post(client,"/api/auth/login-celular","{\"tipoAcceso\":\"ALUMNO\",\"celular\":\"987654321\",\"password\":\"incorrecta\"}").statusCode());
         assertEquals(401,client.send(HttpRequest.newBuilder(URI.create(base()+"/api/auth/me")).GET().build(),HttpResponse.BodyHandlers.ofString()).statusCode());
     }
-    @Test void duplicadosAntiguosDeCelularSeRechazan() throws Exception {
-        jdbc.update("UPDATE usuarios SET telefono='987654321' WHERE id IN (?,?)",usuario,portero);
-        jdbc.update("INSERT INTO usuario_roles(usuario_id,rol_id) SELECT ?,id FROM roles WHERE codigo='ROLE_ESTUDIANTE'",portero);
-        assertEquals(401,post(cliente(),"/api/auth/login-celular","{\"tipoAcceso\":\"ALUMNO\",\"celular\":\"987654321\",\"password\":\""+clave+"\"}").statusCode());
+    @Test void baseImpideCelularDuplicadoAlAsignarRolAlumno() {
+        jdbc.update("UPDATE usuarios SET telefono='987654321' WHERE id=?",usuario);
+        jdbc.update("UPDATE usuarios SET telefono='+51987654321' WHERE id=?",portero);
+        assertThrows(org.springframework.dao.DataIntegrityViolationException.class, () ->
+            jdbc.update("INSERT INTO usuario_roles(usuario_id,rol_id) SELECT ?,id FROM roles WHERE codigo='ROLE_ESTUDIANTE'",portero));
     }
     String base(){return "http://127.0.0.1:"+port;}
     HttpClient login(UUID id) throws Exception {
