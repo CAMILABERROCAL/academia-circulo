@@ -404,6 +404,40 @@ class AsistenciaIntegrationTests {
             assertEquals(0,new java.math.BigDecimal("300").compareTo(controlAcceso.saldoApoderado(tutor,estudiante)));
         } finally {jdbc.update("DELETE FROM apoderados WHERE id=?",perfil);jdbc.update("DELETE FROM usuarios WHERE id IN (?,?)",tutor,ajeno);}
     }
+
+    @Autowired com.academiacirculo.academia.config.CuentasDemoService demo;
+    @Test void demoRechazaServidorRemotoYSeCreaUnaSolaVezConClavesProtegidas() throws Exception {
+        assertThrows(IllegalArgumentException.class,()->demo.crear("jdbc:postgresql://servidor.example/db",clave,clave,clave));
+        UUID demoEstudiante=null,demoCiclo=null,demoTurno=null;
+        try {
+            assertTrue(demo.crear("jdbc:postgresql://127.0.0.1:55433/postgres",clave,clave,clave));
+            demoEstudiante=jdbc.queryForObject("SELECT id FROM estudiantes WHERE codigo_estudiante='DEMO-LOCAL-001'",UUID.class);
+            demoCiclo=jdbc.queryForObject("SELECT id FROM ciclos WHERE codigo='DEMO-LOCAL'",UUID.class);
+            demoTurno=jdbc.queryForObject("SELECT id FROM turnos_ciclo WHERE ciclo_id=?",UUID.class,demoCiclo);
+            assertFalse(demo.crear("jdbc:postgresql://localhost/postgres","otra-clave-distinta","otra-clave-distinta","otra-clave-distinta"));
+            assertEquals(3,jdbc.queryForObject("SELECT count(*) FROM cuentas_demo_local",Integer.class));
+            for(var rol:List.of("admin","secretaria","alumno")) {
+                UUID id=jdbc.queryForObject("SELECT usuario_id FROM cuentas_demo_local WHERE clave=?",UUID.class,rol);
+                assertTrue(encoder.matches(clave,jdbc.queryForObject("SELECT password_hash FROM usuarios WHERE id=?",String.class,id)));
+                assertTrue(jdbc.queryForObject("SELECT debe_cambiar_password FROM usuarios WHERE id=?",Boolean.class,id));
+                String body=rol.equals("alumno")?"{\"tipoAcceso\":\"ALUMNO\",\"celular\":\"900112233\",\"password\":\""+clave+"\"}":"{\"tipoAcceso\":\"PERSONAL\",\"identificador\":\""+rol+".demo@example.test\",\"password\":\""+clave+"\"}";
+                var respuesta=post(cliente(),rol.equals("alumno")?"/api/auth/login-celular":"/api/auth/login",body);
+                assertEquals(200,respuesta.statusCode(),respuesta.body());
+            }
+        } finally {
+            if(demoEstudiante!=null) {
+                jdbc.update("DELETE FROM mensualidad_historial WHERE cuota_id IN (SELECT id FROM cuotas_pago WHERE estudiante_id=?)",demoEstudiante);
+                jdbc.update("DELETE FROM cuotas_pago WHERE estudiante_id=?",demoEstudiante);
+                jdbc.update("DELETE FROM planes_pago WHERE matricula_id IN (SELECT id FROM matriculas WHERE estudiante_id=?)",demoEstudiante);
+                jdbc.update("DELETE FROM matriculas WHERE estudiante_id=?",demoEstudiante);
+                jdbc.update("DELETE FROM estudiantes WHERE id=?",demoEstudiante);
+                jdbc.update("DELETE FROM horarios_turno WHERE turno_id=?",demoTurno);jdbc.update("DELETE FROM turnos_ciclo WHERE id=?",demoTurno);jdbc.update("DELETE FROM ciclos WHERE id=?",demoCiclo);
+            }
+            var ids=jdbc.query("SELECT usuario_id FROM cuentas_demo_local",(r,n)->r.getObject(1,UUID.class));
+            jdbc.update("DELETE FROM cuentas_demo_local");
+            for(UUID id:ids)jdbc.update("DELETE FROM usuarios WHERE id=?",id);
+        }
+    }
     HttpClient cliente() {
         return HttpClient.newBuilder().cookieHandler(new CookieManager(null,CookiePolicy.ACCEPT_ALL)).build();
     }
