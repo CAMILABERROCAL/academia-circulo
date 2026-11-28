@@ -42,6 +42,8 @@ class AsistenciaIntegrationTests {
         return id;
     }
     @AfterEach void limpiar() {
+        jdbc.update("DELETE FROM movimientos_matricula WHERE estudiante_id=?",estudiante);
+        jdbc.update("DELETE FROM matriculas WHERE estudiante_id=? AND id<>?",estudiante,matricula);
         jdbc.update("DELETE FROM asistencias_acceso WHERE matricula_id=?",matricula);
         jdbc.update("DELETE FROM credenciales_qr_acceso WHERE estudiante_id=?",estudiante);
         jdbc.update("DELETE FROM matriculas WHERE id=?",matricula);
@@ -112,6 +114,72 @@ class AsistenciaIntegrationTests {
         assertEquals(403,post(guardia,"/api/estudiante/mi-qr","{}").statusCode());
         assertEquals(200,post(alumno,"/api/estudiante/mi-qr","{}").statusCode());
         assertEquals(403,post(alumno,"/api/portero/marcaciones","{\"token\":\""+service.generar(usuario).contenido()+"\",\"tipo\":\"ENTRADA\"}").statusCode());
+    }
+    HttpClient secretaria() throws Exception {
+        jdbc.update("DELETE FROM usuario_roles WHERE usuario_id=?",portero);
+        jdbc.update("INSERT INTO usuario_roles(usuario_id,rol_id) SELECT ?,id FROM roles WHERE codigo='ROLE_SECRETARIA'",portero);
+        return login(portero);
+    }
+    String movimiento(String accion,UUID cicloNuevo,UUID turnoNuevo) {
+        return "{\"matriculaAnteriorId\":\""+matricula+"\",\"accion\":\""+accion+"\",\"motivo\":\"Solicitud del alumno\",\"cicloId\":\""+cicloNuevo+"\",\"turnoId\":\""+turnoNuevo+"\"}";
+    }
+    String rutaMovimiento() { return "/api/secretaria/estudiantes/"+estudiante+"/movimientos-matricula"; }
+    @Test void retiroConservaCuentaYPermiteNuevaMatriculaEnMismoCiclo() throws Exception {
+        var client=secretaria();
+        assertEquals(200,post(client,rutaMovimiento(),movimiento("RETIRO",ciclo,turno)).statusCode());
+        assertEquals("RETIRADA",jdbc.queryForObject("SELECT estado FROM matriculas WHERE id=?",String.class,matricula));
+        assertEquals("ACTIVO",jdbc.queryForObject("SELECT estado FROM usuarios WHERE id=?",String.class,usuario));
+        assertEquals(409,post(client,rutaMovimiento(),movimiento("RETIRO",ciclo,turno)).statusCode());
+        var respuesta=post(client,"/api/secretaria/matriculas","{\"estudianteId\":\""+estudiante+"\",\"cicloId\":\""+ciclo+"\",\"turnoId\":\""+turno+"\"}");
+        assertEquals(201,respuesta.statusCode(),respuesta.body());
+        assertEquals(2,jdbc.queryForObject("SELECT count(*) FROM matriculas WHERE estudiante_id=?",Integer.class,estudiante));
+        assertEquals(1,jdbc.queryForObject("SELECT count(*) FROM movimientos_matricula WHERE estudiante_id=?",Integer.class,estudiante));
+    }
+    @Test void cambioYContinuidadConservanHistorial() throws Exception {
+        UUID destino=UUID.randomUUID(), turnoDestino=UUID.randomUUID();
+        LocalDate hoy=LocalDate.now(lima);
+        jdbc.update("INSERT INTO ciclos(id,codigo,nombre,fecha_inicio,fecha_fin,duracion_meses,estado) VALUES (?,?,?, ?,?,1,'ACTIVO')",destino,destino.toString().substring(0,8),"Nuevo ciclo",hoy.minusDays(1),hoy.plusDays(30));
+        jdbc.update("INSERT INTO turnos_ciclo(id,ciclo_id,codigo,nombre) VALUES (?,?,'NUEVO','Nuevo turno')",turnoDestino,destino);
+        jdbc.update("INSERT INTO horarios_turno(turno_id,dia_semana,hora_entrada,hora_salida) VALUES (?,1,'08:00','20:00')",turnoDestino);
+        try {
+            var client=secretaria();
+            var res=post(client,rutaMovimiento(),movimiento("CAMBIO",destino,turnoDestino));
+            assertEquals(200,res.statusCode(),res.body());
+            UUID nueva=jdbc.queryForObject("SELECT id FROM matriculas WHERE estudiante_id=? AND estado='ACTIVA'",UUID.class,estudiante);
+            assertEquals(matricula,jdbc.queryForObject("SELECT matricula_anterior_id FROM matriculas WHERE id=?",UUID.class,nueva));
+            assertEquals("FINALIZADA",jdbc.queryForObject("SELECT estado FROM matriculas WHERE id=?",String.class,matricula));
+            assertEquals(409,post(client,rutaMovimiento(),movimiento("CAMBIO",destino,turnoDestino)).statusCode());
+            String continuar=movimiento("CONTINUIDAD",ciclo,turno).replace(matricula.toString(),nueva.toString());
+            assertEquals(200,post(client,rutaMovimiento(),continuar).statusCode());
+            assertEquals(1,jdbc.queryForObject("SELECT count(*) FROM matriculas WHERE estudiante_id=? AND estado='ACTIVA'",Integer.class,estudiante));
+            assertEquals(2,jdbc.queryForObject("SELECT count(*) FROM movimientos_matricula WHERE estudiante_id=?",Integer.class,estudiante));
+        } finally {
+            jdbc.update("DELETE FROM movimientos_matricula WHERE estudiante_id=?",estudiante);
+            jdbc.update("UPDATE matriculas SET matricula_anterior_id=NULL WHERE estudiante_id=?",estudiante);
+            jdbc.update("DELETE FROM matriculas WHERE estudiante_id=? AND id<>?",estudiante,matricula);
+            jdbc.update("DELETE FROM horarios_turno WHERE turno_id=?",turnoDestino);
+            jdbc.update("DELETE FROM turnos_ciclo WHERE id=?",turnoDestino);
+            jdbc.update("DELETE FROM ciclos WHERE id=?",destino);
+        }
+    }
+    @Test void cambioInvalidoRevierteCierreDeMatricula() throws Exception {
+        var respuesta=post(secretaria(),rutaMovimiento(),movimiento("CAMBIO",UUID.randomUUID(),turno));
+        assertEquals(404,respuesta.statusCode(),respuesta.body());
+        assertEquals("ACTIVA",jdbc.queryForObject("SELECT estado FROM matriculas WHERE id=?",String.class,matricula));
+        assertEquals(0,jdbc.queryForObject("SELECT count(*) FROM movimientos_matricula WHERE estudiante_id=?",Integer.class,estudiante));
+    }
+    @Test void administradorNoPuedeRetirarNiCrearCiclos() throws Exception {
+        jdbc.update("DELETE FROM usuario_roles WHERE usuario_id=?",portero);
+        jdbc.update("INSERT INTO usuario_roles(usuario_id,rol_id) SELECT ?,id FROM roles WHERE codigo='ROLE_ADMIN'",portero);
+        var admin=login(portero);
+        assertEquals(403,post(admin,rutaMovimiento(),movimiento("RETIRO",ciclo,turno)).statusCode());
+        assertEquals(403,post(admin,"/api/secretaria/ciclos","{}").statusCode());
+        assertEquals(403,admin.send(HttpRequest.newBuilder(URI.create(base()+"/api/director/ciclos")).GET().build(),HttpResponse.BodyHandlers.ofString()).statusCode());
+    }
+    @Test void secretariaConsultaTurnosYRechazaDestinoActual() throws Exception {
+        var client=secretaria();
+        assertEquals(200,client.send(HttpRequest.newBuilder(URI.create(base()+"/api/secretaria/ciclos/"+ciclo+"/turnos")).GET().build(),HttpResponse.BodyHandlers.ofString()).statusCode());
+        assertEquals(409,post(client,rutaMovimiento(),movimiento("CAMBIO",ciclo,turno)).statusCode());
     }
     HttpClient cliente() {
         return HttpClient.newBuilder().cookieHandler(new CookieManager(null,CookiePolicy.ACCEPT_ALL)).build();

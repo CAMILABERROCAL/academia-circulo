@@ -6,7 +6,6 @@ import PanelSecretaria from './components/PanelSecretaria'
 import PanelAdministrador from './components/PanelAdministrador'
 import PanelApoderado from './components/PanelApoderado'
 import PanelAlumno from './components/PanelAlumno'
-import PanelDirector from './components/PanelDirector'
 import { PanelPortero } from './components/Asistencia'
 
 
@@ -235,23 +234,6 @@ export default function App() {
   ) {
     return (
       <PanelAlumno
-        key={sesion.usuarioId}
-        sesion={sesion}
-        ocupado={ocupado}
-        errorSesion={error}
-        onSalir={salir}
-      />
-    )
-  }
-
-  if (
-    !cargando &&
-    sesion &&
-    !sesion.debeCambiarPassword &&
-    sesion.roles.includes('ROLE_DIRECTOR')
-  ) {
-    return (
-      <PanelDirector
         key={sesion.usuarioId}
         sesion={sesion}
         ocupado={ocupado}

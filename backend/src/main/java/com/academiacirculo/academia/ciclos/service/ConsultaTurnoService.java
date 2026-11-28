@@ -21,7 +21,7 @@ public class ConsultaTurnoService {
     }
 
     @Transactional(readOnly = true)
-    @PreAuthorize("hasAnyAuthority('ROLE_DIRECTOR', 'ROLE_SECRETARIA')")
+    @PreAuthorize("hasAuthority('ROLE_SECRETARIA')")
     public List<TurnoResponse> listar(UUID cicloId) {
         if (!repository.existeCiclo(cicloId)) {
             throw new RecursoNoEncontradoException(

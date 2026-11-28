@@ -127,7 +127,7 @@ export default function CrearTurno({
 
     try {
       await enviar<{ turnoId: string }>(
-        `/api/director/ciclos/${encodeURIComponent(cicloId)}/turnos`,
+        `/api/secretaria/ciclos/${encodeURIComponent(cicloId)}/turnos`,
         {
           codigo: codigoNormalizado,
           nombre: nombreNormalizado,

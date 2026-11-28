@@ -1,3 +1,4 @@
+import GestionMatricula from './GestionMatricula'
 import FichaEstudiante from './FichaEstudiante'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -6,7 +7,7 @@ import type { Sesion } from '../lib/api'
 import './PanelSecretaria.css'
 import RegistrarAlumno from './RegistrarAlumno'
 import ListadoApoderados from './ListadoApoderados'
-import ListadoCiclos from './ListadoCiclos'
+import GestionCiclos from './GestionCiclos'
 import RegistrarMatricula from './RegistrarMatricula'
 import InicioSecretaria from './InicioSecretaria'
 
@@ -51,6 +52,7 @@ export default function PanelSecretaria({
   const [intento, setIntento] = useState(0)
   const [estudianteSeleccionado, setEstudianteSeleccionado] =
   useState<string | null>(null)
+  const [gestionAlumno, setGestionAlumno] = useState<EstudianteResumen | null>(null)
   const [registrandoAlumno, setRegistrandoAlumno] = useState(false)
 const [alumnoParaMatricular, setAlumnoParaMatricular] =
   useState<EstudianteResumen | null>(null)
@@ -134,6 +136,7 @@ const [seccion, setSeccion] =
   
  return (
   <div className="panel-secretaria">
+    {gestionAlumno && <GestionMatricula alumno={gestionAlumno} onCerrar={() => { setGestionAlumno(null); setIntento(v => v + 1) }} />}
 {alumnoParaMatricular && (
   <RegistrarMatricula
     key={alumnoParaMatricular.estudianteId}
@@ -445,6 +448,7 @@ const [seccion, setSeccion] =
             >
               Ver ficha
             </button>
+            <button type="button" className="ps-boton-secundario" onClick={() => setGestionAlumno(alumno)}>Gestionar matrícula</button>
 
             <button
               type="button"
@@ -534,7 +538,7 @@ const [seccion, setSeccion] =
               </div>
             )}
 
-            <ListadoCiclos />
+            <GestionCiclos />
 
             <footer className="ps-pie">
               Academia Círculo · Sistema académico

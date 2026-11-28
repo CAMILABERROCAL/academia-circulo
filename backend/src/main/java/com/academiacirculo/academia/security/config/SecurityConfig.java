@@ -121,7 +121,7 @@ public class SecurityConfig {
 
                                                 // Las demás rutas requieren una sesión autenticada.
                                                 .requestMatchers("/api/director/**")
-                                                .hasAuthority("ROLE_DIRECTOR")
+                                                .denyAll()
                                                 .anyRequest().authenticated());
 
                 return http.build();

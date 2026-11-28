@@ -39,7 +39,6 @@ type Props = {
   ruta?:
     | '/api/secretaria/ciclos'
     | '/api/admin/ciclos'
-    | '/api/director/ciclos'
   onVerTurnos?: (ciclo: Ciclo) => void
 }
 

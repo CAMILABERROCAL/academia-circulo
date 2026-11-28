@@ -95,7 +95,7 @@ export default function CrearCiclo({ onCerrar, onCreado }: Props) {
     let creado: CicloCreado
 
     try {
-      creado = await enviar<CicloCreado>('/api/admin/ciclos', solicitud)
+      creado = await enviar<CicloCreado>('/api/secretaria/ciclos', solicitud)
     } catch (fallo) {
       if (fallo instanceof TypeError) {
         setResultadoIncierto(true)

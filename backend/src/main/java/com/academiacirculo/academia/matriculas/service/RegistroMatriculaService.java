@@ -85,13 +85,6 @@ public class RegistroMatriculaService {
                     "El estudiante ya tiene una matrícula activa.");
         }
 
-        if (repository.existeMatriculaEnCiclo(
-                solicitud.estudianteId(),
-                solicitud.cicloId())) {
-            throw new ConflictoDeDatosException(
-                    "El estudiante ya tiene una matrícula registrada en este ciclo.");
-        }
-
         String codigo = "MAT-" + UUID.randomUUID();
         LocalDate fecha = LocalDate.now(ZONA_ACADEMIA);
 

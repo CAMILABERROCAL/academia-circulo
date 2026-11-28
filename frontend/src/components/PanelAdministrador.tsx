@@ -1,8 +1,6 @@
 import type { Sesion } from '../lib/api'
 import ListadoCiclos from './ListadoCiclos'
 import './PanelSecretaria.css'
-import { useState } from 'react'
-import CrearCiclo from './CrearCiclo'
 import CrearPersonal from './CrearPersonal'
 import './Asistencia.css'
 
@@ -19,9 +17,6 @@ export default function PanelAdministrador({
   errorSesion,
   onSalir,
 }: Props) {
-      const [creandoCiclo, setCreandoCiclo] = useState(false)
-  const [versionListado, setVersionListado] = useState(0)
-  const [aviso, setAviso] = useState('')
   const iniciales = [
     sesion.nombres.trim().charAt(0),
     sesion.apellidos.trim().charAt(0),
@@ -88,49 +83,7 @@ export default function PanelAdministrador({
             </div>
           )}
 
-                    {creandoCiclo && (
-            <CrearCiclo
-              onCerrar={() => {
-                setCreandoCiclo(false)
-                setVersionListado((valor) => valor + 1)
-              }}
-              onCreado={(ciclo) => {
-                setCreandoCiclo(false)
-                setAviso(
-                  `Ciclo ${ciclo.codigo} — ${ciclo.nombre} creado correctamente.`,
-                )
-                setVersionListado((valor) => valor + 1)
-              }}
-            />
-          )}
-
-          {aviso && (
-            <div className="mensaje mensaje-aviso" role="status">
-              {aviso}
-            </div>
-          )}
-
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'flex-end',
-              marginBottom: 16,
-            }}
-          >
-            <button
-              type="button"
-              className="ps-boton-primario"
-              onClick={() => {
-                setAviso('')
-                setCreandoCiclo(true)
-              }}
-            >
-              + Crear ciclo
-            </button>
-          </div>
-
           <ListadoCiclos
-            key={versionListado}
             ruta="/api/admin/ciclos"
           />
 

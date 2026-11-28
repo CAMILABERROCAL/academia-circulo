@@ -19,8 +19,8 @@ import com.academiacirculo.academia.ciclos.service.RegistroTurnoService;
 import jakarta.validation.Valid;
 
 @RestController
-@RequestMapping("/api/director/ciclos")
-@PreAuthorize("hasAuthority('ROLE_DIRECTOR')")
+@RequestMapping("/api/secretaria/ciclos")
+@PreAuthorize("hasAuthority('ROLE_SECRETARIA')")
 public class RegistroTurnoController {
 
     private final RegistroTurnoService service;

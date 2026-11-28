@@ -32,7 +32,7 @@ public class RegistroCicloService {
     }
 
     @Transactional
-    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    @PreAuthorize("hasAuthority('ROLE_SECRETARIA')")
     public CicloResponse crear(
             @NotNull @Valid CrearCicloRequest solicitud) {
 

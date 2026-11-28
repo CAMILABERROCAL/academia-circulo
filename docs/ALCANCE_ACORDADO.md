@@ -79,3 +79,14 @@ La base original tiene autenticación, ficha de alumno, vínculos de apoderados,
 - Frontend: `npm run build` y `npm run lint` aprobados.
 - Este bloque no migra cuentas existentes sin correo ni resuelve celulares duplicados; esos datos requieren regularización. No elimina los datos existentes ni altera V1–V23.
 - No desplegado, no comprobado aún en celular físico.
+
+## Segundo bloque: permisos académicos y movimientos de matrícula
+
+- Secretaría crea ciclos, turnos y horarios desde su panel. Administrador conserva consulta de ciclos y creación de personal.
+- Retirados panel, endpoints y arranque automático de director. El código de rol histórico sigue disponible para leer datos antiguos; no se convierten esas cuentas automáticamente en administradores.
+- Gestión de matrícula: cambio, continuidad en otro ciclo y retiro, con motivo, responsable e historial visible. Cada cambio crea una nueva matrícula enlazada a la anterior, no reescribe la historia académica.
+- Retorno al mismo ciclo tras retiro permitido. Índice único garantiza una sola matrícula activa. Bloqueo por estudiante y comprobación de matrícula anterior evitan aplicar dos movimientos sobre una pantalla desactualizada.
+- Migración V24 nueva, sin modificar V1–V23. Si existen matrículas activas duplicadas previas, la migración falla sin borrarlas: requiere revisar esos registros.
+- Pruebas backend: 21 aprobadas con PostgreSQL, incluyendo retiro y retorno, cambio/continuidad, rechazo de solicitudes desactualizadas, rollback ante destino inválido y restricción del administrador.
+- Frontend: build y lint aprobados. Prueba de interfaz en Chromium con API simulada: apertura de gestión, motivo obligatorio y paso a selección del nuevo ciclo. Esta prueba no se presenta como evidencia de datos reales.
+- Pendiente: unir estos movimientos al módulo financiero para conservar becas/pago mensual y detener cargos tras retiro; ese módulo aún no está implementado. También quedan gestión de cuentas, claves, horarios precargados completos y módulos siguientes.

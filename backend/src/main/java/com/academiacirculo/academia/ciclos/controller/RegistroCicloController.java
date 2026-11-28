@@ -21,8 +21,8 @@ import com.academiacirculo.academia.ciclos.service.RegistroCicloService;
 import jakarta.validation.Valid;
 
 @RestController
-@RequestMapping("/api/admin/ciclos")
-@PreAuthorize("hasAuthority('ROLE_ADMIN')")
+
+
 public class RegistroCicloController {
 
     private final RegistroCicloService registroCicloService;
@@ -36,7 +36,8 @@ public class RegistroCicloController {
         this.cicloService = cicloService;
     }
 
-    @PostMapping
+    @PostMapping("/api/secretaria/ciclos")
+    @PreAuthorize("hasAuthority('ROLE_SECRETARIA')")
     public ResponseEntity<CicloResponse> crear(
             @Valid @RequestBody CrearCicloRequest solicitud) {
 
@@ -47,7 +48,8 @@ public class RegistroCicloController {
                 .body(ciclo);
     }
 
-    @GetMapping
+    @GetMapping("/api/admin/ciclos")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     public ResponseEntity<List<CicloResponse>> listar(
             @RequestParam(name = "pagina", defaultValue = "0") int pagina,
             @RequestParam(name = "tamanio", defaultValue = "20") int tamanio) {

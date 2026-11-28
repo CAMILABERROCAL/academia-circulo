@@ -43,6 +43,7 @@ type Matricula = {
 type Props = {
   alumno: Alumno
   onCerrar: () => void
+  movimiento?: { matriculaAnteriorId: string; accion: 'CAMBIO' | 'CONTINUIDAD'; motivo: string }
 }
 
 const DIAS = [
@@ -70,7 +71,7 @@ function mensajeError(fallo: unknown) {
     : 'No se pudo completar la operación.'
 }
 
-export default function RegistrarMatricula({ alumno, onCerrar }: Props) {
+export default function RegistrarMatricula({ alumno, onCerrar, movimiento }: Props) {
   const dialogo = useRef<HTMLDialogElement>(null)
   const enviando = useRef(false)
 
@@ -233,14 +234,16 @@ export default function RegistrarMatricula({ alumno, onCerrar }: Props) {
 
     try {
       const creada = await enviar<Matricula>(
-        '/api/secretaria/matriculas',
+        movimiento ? `/api/secretaria/estudiantes/${alumno.estudianteId}/movimientos-matricula` : '/api/secretaria/matriculas',
         {
+          ...movimiento,
           estudianteId: alumno.estudianteId,
           cicloId: ciclo.cicloId,
           turnoId: turno.turnoId,
         },
       )
 
+      if (movimiento) { onCerrar(); return }
       setMatricula(creada)
     } catch (fallo) {
       if (!(fallo instanceof ErrorApi) || fallo.estado >= 500) {
@@ -271,7 +274,7 @@ export default function RegistrarMatricula({ alumno, onCerrar }: Props) {
         <div>
           <p className="fe-antetitulo">SECRETARÍA</p>
           <h2 id="rm-titulo">
-            {matricula ? 'Matrícula registrada' : 'Matricular alumno'}
+            {matricula ? 'Matrícula registrada' : movimiento?.accion === 'CAMBIO' ? 'Cambiar de ciclo' : movimiento ? 'Continuar en nuevo ciclo' : 'Matricular alumno'}
           </h2>
         </div>
 
