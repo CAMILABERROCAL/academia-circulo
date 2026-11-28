@@ -7,6 +7,7 @@ import PanelAdministrador from './components/PanelAdministrador'
 import PanelApoderado from './components/PanelApoderado'
 import PanelAlumno from './components/PanelAlumno'
 import PanelDirector from './components/PanelDirector'
+import { PanelPortero } from './components/Asistencia'
 
 
 type TipoAcceso = 'ALUMNO' | 'APODERADO' | 'PERSONAL'
@@ -175,6 +176,10 @@ export default function App() {
     } finally {
       setOcupado(false)
     }
+  }
+
+  if (!cargando && sesion && !sesion.debeCambiarPassword && sesion.roles.includes('ROLE_PORTERO')) {
+    return <PanelPortero key={sesion.usuarioId} sesion={sesion} ocupado={ocupado} errorSesion={error} onSalir={salir} />
   }
 
   const accesoConUsuario = tipoAcceso === 'PERSONAL' && usarUsuario

@@ -55,7 +55,9 @@ public class CambioPasswordObligatorioFilter extends OncePerRequestFilter {
         String ruta = request.getServletPath();
 
         if ("GET".equals(metodo)) {
-            return "/api/auth/csrf".equals(ruta)
+            return "/".equals(ruta) || "/index.html".equals(ruta)
+                    || ruta.startsWith("/assets/") || "/favicon.svg".equals(ruta) || "/icons.svg".equals(ruta)
+                    || "/api/auth/csrf".equals(ruta)
                     || "/api/auth/me".equals(ruta)
                     || "/actuator/health".equals(ruta);
         }

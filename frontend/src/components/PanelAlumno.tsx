@@ -4,6 +4,7 @@ import type { Sesion } from '../lib/api'
 import './PanelSecretaria.css'
 import './FichaEstudiante.css'
 import MatriculaAcademica from './MatriculaAcademica'
+import { AsistenciaAlumno } from './Asistencia'
 
 type Perfil = {
   estudianteId: string
@@ -237,6 +238,8 @@ export default function PanelAlumno({
               )}
             </div>
           </section>
+
+          <AsistenciaAlumno />
 
           <footer className="ps-pie">
             Academia Círculo · Sistema académico

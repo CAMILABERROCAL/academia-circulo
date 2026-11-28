@@ -77,6 +77,10 @@ public class SecurityConfig {
                                 // Reglas de acceso por ruta.
                                 .authorizeHttpRequests(authorize -> authorize
 
+                                                // Recursos públicos del frontend servido junto al backend.
+                                                .requestMatchers(HttpMethod.GET, "/", "/index.html", "/assets/**", "/favicon.svg", "/icons.svg")
+                                                .permitAll()
+
                                                 // Consulta pública del estado del servidor.
                                                 .requestMatchers("/actuator/health")
                                                 .permitAll()

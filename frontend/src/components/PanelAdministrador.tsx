@@ -3,6 +3,8 @@ import ListadoCiclos from './ListadoCiclos'
 import './PanelSecretaria.css'
 import { useState } from 'react'
 import CrearCiclo from './CrearCiclo'
+import CrearPersonal from './CrearPersonal'
+import './Asistencia.css'
 
 type Props = {
   sesion: Sesion
@@ -79,6 +81,7 @@ export default function PanelAdministrador({
         </header>
 
         <main className="ps-contenido" id="ciclos-admin">
+          <CrearPersonal />
           {errorSesion && (
             <div className="ps-error" role="alert">
               {errorSesion}
