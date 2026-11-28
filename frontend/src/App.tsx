@@ -1,3 +1,4 @@
+import AccesoAlumno from './components/AccesoAlumno'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { consultarSesion, enviar, ErrorApi } from './lib/api'
@@ -233,13 +234,13 @@ export default function App() {
     sesion.roles.includes('ROLE_ESTUDIANTE')
   ) {
     return (
-      <PanelAlumno
+      <AccesoAlumno key={sesion.usuarioId} onSalir={salir}><PanelAlumno
         key={sesion.usuarioId}
         sesion={sesion}
         ocupado={ocupado}
         errorSesion={error}
         onSalir={salir}
-      />
+      /></AccesoAlumno>
     )
   }
 

@@ -29,7 +29,7 @@ public class SecurityConfig {
         private static final String ROLE_APODERADO = "ROLE_APODERADO";
 
         @Bean
-        public SecurityFilterChain securityFilterChain(HttpSecurity http)
+        public SecurityFilterChain securityFilterChain(HttpSecurity http, com.academiacirculo.academia.pagos.ControlAccesoAlumno controlAlumno)
                         throws Exception {
 
                 http
@@ -74,6 +74,7 @@ public class SecurityConfig {
                                                 new CambioPasswordObligatorioFilter(),
                                                 AuthorizationFilter.class)
 
+                                .addFilterBefore(new com.academiacirculo.academia.security.filter.AccesoAlumnoFilter(controlAlumno), AuthorizationFilter.class)
                                 // Reglas de acceso por ruta.
                                 .authorizeHttpRequests(authorize -> authorize
 

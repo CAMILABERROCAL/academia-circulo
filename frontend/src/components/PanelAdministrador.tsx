@@ -1,3 +1,6 @@
+import { useState } from 'react'
+import DashboardAdministrador from './DashboardAdministrador'
+import Pagos from './Pagos'
 import type { Sesion } from '../lib/api'
 import ListadoCiclos from './ListadoCiclos'
 import './PanelSecretaria.css'
@@ -17,6 +20,7 @@ export default function PanelAdministrador({
   errorSesion,
   onSalir,
 }: Props) {
+  const [seccion, setSeccion] = useState<'inicio' | 'personal' | 'ciclos' | 'pagos'>('inicio')
   const iniciales = [
     sesion.nombres.trim().charAt(0),
     sesion.apellidos.trim().charAt(0),
@@ -36,14 +40,7 @@ export default function PanelAdministrador({
         <p className="ps-menu-titulo">ADMINISTRACIÓN</p>
 
         <nav className="ps-navegacion" aria-label="Secciones disponibles">
-          <a
-            className="ps-menu-opcion ps-menu-activo"
-            href="#ciclos-admin"
-            aria-current="page"
-          >
-            <span aria-hidden="true">▤</span>
-            Ciclos
-          </a>
+          {([['inicio','Inicio'],['personal','Personal'],['ciclos','Ciclos'],['pagos','Mensualidades y pagos']] as const).map(([id,titulo]) => <button key={id} type="button" className={`ps-menu-opcion ${seccion === id ? 'ps-menu-activo' : ''}`} aria-current={seccion === id ? 'page' : undefined} onClick={() => setSeccion(id)}>{titulo}</button>)}
         </nav>
 
         <div className="ps-lateral-pie">
@@ -76,16 +73,16 @@ export default function PanelAdministrador({
         </header>
 
         <main className="ps-contenido" id="ciclos-admin">
-          <CrearPersonal />
+          {seccion === 'inicio' && <DashboardAdministrador />}
+          {seccion === 'personal' && <CrearPersonal />}
+          {seccion === 'pagos' && <Pagos administrador />}
           {errorSesion && (
             <div className="ps-error" role="alert">
               {errorSesion}
             </div>
           )}
 
-          <ListadoCiclos
-            ruta="/api/admin/ciclos"
-          />
+          {seccion === 'ciclos' && <ListadoCiclos ruta="/api/admin/ciclos" />}
 
           <footer className="ps-pie">
             Academia Círculo · Sistema académico

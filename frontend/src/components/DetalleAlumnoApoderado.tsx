@@ -1,3 +1,4 @@
+import { SaldoApoderado } from './AccesoAlumno'
 import { useEffect, useRef, useState } from 'react'
 import { consultar, ErrorApi } from '../lib/api'
 import './FichaEstudiante.css'
@@ -176,6 +177,7 @@ export default function DetalleAlumnoApoderado({
               Si algún dato necesita corregirse, comunícate con secretaría.
             </p>
 
+            <SaldoApoderado key={estudianteId} estudianteId={estudianteId} />
             <MatriculaAcademica
               key={`matricula-${estudianteId}-${intento}`}
               ruta={`/api/apoderado/hijos/${encodeURIComponent(estudianteId)}/matricula-activa`}

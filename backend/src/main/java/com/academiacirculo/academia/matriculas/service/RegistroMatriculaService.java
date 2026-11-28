@@ -28,9 +28,12 @@ public class RegistroMatriculaService {
     private static final ZoneId ZONA_ACADEMIA = ZoneId.of("America/Lima");
 
     private final RegistroMatriculaRepository repository;
+    private final com.academiacirculo.academia.pagos.FinanzasService finanzas;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     public RegistroMatriculaService(
-            RegistroMatriculaRepository repository) {
+            RegistroMatriculaRepository repository, com.academiacirculo.academia.pagos.FinanzasService finanzas, org.springframework.jdbc.core.JdbcTemplate jdbc) {
+        this.finanzas=finanzas;this.jdbc=jdbc;
         this.repository = repository;
     }
 
@@ -94,6 +97,24 @@ public class RegistroMatriculaService {
                 solicitud.cicloId(),
                 solicitud.turnoId(),
                 fecha);
+
+        var beca=solicitud.beca();
+        if(beca!=null) {
+            com.academiacirculo.academia.pagos.FinanzasService.validarBeca(beca.tipo(),beca.porcentaje());
+            LocalDate inicioCiclo=jdbc.queryForObject("SELECT fecha_inicio FROM ciclos WHERE id=?",LocalDate.class,solicitud.cicloId());
+            LocalDate mesBeca=(inicioCiclo.isAfter(fecha)?inicioCiclo:fecha).withDayOfMonth(1);
+            jdbc.update("UPDATE matriculas SET beca_tipo=?,beca_porcentaje=?,beca_mes=? WHERE id=?",
+                beca.tipo().name(),beca.porcentaje(),mesBeca,matriculaId);
+        } else {
+            // Conserva la beca al cambiar o continuar; rendimiento solo conserva el mes de origen.
+            jdbc.update("""
+                UPDATE matriculas SET (beca_tipo,beca_porcentaje,beca_mes)=(
+                    SELECT beca_tipo,beca_porcentaje,beca_mes FROM matriculas
+                    WHERE estudiante_id=? AND id<>? ORDER BY creado_en DESC,id LIMIT 1)
+                WHERE id=? AND EXISTS(SELECT 1 FROM matriculas WHERE estudiante_id=? AND id<>?)
+                """,solicitud.estudianteId(),matriculaId,matriculaId,solicitud.estudianteId(),matriculaId);
+        }
+        finanzas.generarAlumno(solicitud.estudianteId(),fecha.withDayOfMonth(1),responsableId);
 
         repository.registrarAuditoria(
                 responsableId,

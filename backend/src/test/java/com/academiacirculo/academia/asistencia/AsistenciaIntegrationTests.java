@@ -15,7 +15,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import static org.junit.jupiter.api.Assertions.*;
 
-@SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,properties="academia.finanzas.emision-automatica=false")
 class AsistenciaIntegrationTests {
     @Autowired AsistenciaService service;
     @Autowired JdbcTemplate jdbc;
@@ -42,6 +42,7 @@ class AsistenciaIntegrationTests {
         return id;
     }
     @AfterEach void limpiar() {
+        limpiarFinanzas();
         jdbc.update("DELETE FROM movimientos_matricula WHERE estudiante_id=?",estudiante);
         jdbc.update("DELETE FROM matriculas WHERE estudiante_id=? AND id<>?",estudiante,matricula);
         jdbc.update("DELETE FROM asistencias_acceso WHERE matricula_id=?",matricula);
@@ -52,6 +53,13 @@ class AsistenciaIntegrationTests {
         jdbc.update("DELETE FROM ciclos WHERE id=?",ciclo);
         jdbc.update("DELETE FROM estudiantes WHERE id=?",estudiante);
         jdbc.update("DELETE FROM usuarios WHERE id IN (?,?)",usuario,portero);
+    }
+    void limpiarFinanzas() {
+        jdbc.update("DELETE FROM pago_historial_estados WHERE pago_id IN (SELECT p.id FROM pagos p JOIN cuotas_pago q ON q.id=p.cuota_pago_id WHERE q.estudiante_id=?)",estudiante);
+        jdbc.update("DELETE FROM pagos WHERE cuota_pago_id IN (SELECT id FROM cuotas_pago WHERE estudiante_id=?)",estudiante);
+        jdbc.update("DELETE FROM mensualidad_historial WHERE cuota_id IN (SELECT id FROM cuotas_pago WHERE estudiante_id=?)",estudiante);
+        jdbc.update("DELETE FROM cuotas_pago WHERE estudiante_id=?",estudiante);
+        jdbc.update("DELETE FROM planes_pago WHERE matricula_id IN (SELECT id FROM matriculas WHERE estudiante_id=?)",estudiante);
     }
     @Test void entradaSalidaYDuplicados() {
         var qr=service.generar(usuario);
@@ -154,7 +162,8 @@ class AsistenciaIntegrationTests {
             assertEquals(1,jdbc.queryForObject("SELECT count(*) FROM matriculas WHERE estudiante_id=? AND estado='ACTIVA'",Integer.class,estudiante));
             assertEquals(2,jdbc.queryForObject("SELECT count(*) FROM movimientos_matricula WHERE estudiante_id=?",Integer.class,estudiante));
         } finally {
-            jdbc.update("DELETE FROM movimientos_matricula WHERE estudiante_id=?",estudiante);
+            limpiarFinanzas();
+        jdbc.update("DELETE FROM movimientos_matricula WHERE estudiante_id=?",estudiante);
             jdbc.update("UPDATE matriculas SET matricula_anterior_id=NULL WHERE estudiante_id=?",estudiante);
             jdbc.update("DELETE FROM matriculas WHERE estudiante_id=? AND id<>?",estudiante,matricula);
             jdbc.update("DELETE FROM horarios_turno WHERE turno_id=?",turnoDestino);
@@ -255,6 +264,145 @@ class AsistenciaIntegrationTests {
             if(nuevoEstudiante!=null)jdbc.update("DELETE FROM estudiantes WHERE id=?",nuevoEstudiante);
             if(nuevoUsuario!=null)jdbc.update("DELETE FROM usuarios WHERE id=?",nuevoUsuario);
         }
+    }
+
+    @Autowired com.academiacirculo.academia.pagos.FinanzasService finanzas;
+    UUID emitirCuota() {
+        finanzas.generarAlumno(estudiante,LocalDate.now(lima).withDayOfMonth(1),portero);
+        return jdbc.queryForObject("SELECT id FROM cuotas_pago WHERE estudiante_id=?",UUID.class,estudiante);
+    }
+    @Test void mensualidadUnicaBecaYLimiteDeTolerancia() {
+        jdbc.update("UPDATE matriculas SET beca_tipo='ECONOMICA',beca_porcentaje=50 WHERE id=?",matricula);
+        UUID cuota=emitirCuota();emitirCuota();
+        assertEquals(1,jdbc.queryForObject("SELECT count(*) FROM cuotas_pago WHERE estudiante_id=?",Integer.class,estudiante));
+        assertEquals(0,new java.math.BigDecimal("150.00").compareTo(jdbc.queryForObject("SELECT monto FROM cuotas_pago WHERE id=?",java.math.BigDecimal.class,cuota)));
+        LocalDate fin=LocalDate.of(2026,12,31);
+        assertFalse(com.academiacirculo.academia.pagos.FinanzasService.vencida(fin,LocalDate.of(2027,1,5)));
+        assertTrue(com.academiacirculo.academia.pagos.FinanzasService.vencida(fin,LocalDate.of(2027,1,6)));
+    }
+    @Test void cobroCompletoAnulacionYRecobroConHistorial() throws Exception {
+        var sec=secretaria(); UUID cuota=emitirCuota();
+        String ruta="/api/secretaria/finanzas/"+cuota;
+        assertEquals(409,post(sec,ruta+"/cobrar","{\"metodo\":\"PLIN\",\"montoConfirmado\":100,\"version\":0}").statusCode());
+        var cobro=post(sec,ruta+"/cobrar","{\"metodo\":\"PLIN\",\"montoConfirmado\":300,\"version\":0}");
+        assertEquals(200,cobro.statusCode(),cobro.body());
+        assertEquals(409,post(sec,ruta+"/cobrar","{\"metodo\":\"EFECTIVO\",\"montoConfirmado\":300,\"version\":0}").statusCode());
+        UUID pago=jdbc.queryForObject("SELECT id FROM pagos WHERE cuota_pago_id=?",UUID.class,cuota);
+        assertEquals(200,post(sec,"/api/secretaria/finanzas/pagos/"+pago+"/anular","{\"motivo\":\"Medio registrado por error\"}").statusCode());
+        assertEquals("PENDIENTE",jdbc.queryForObject("SELECT estado FROM cuotas_pago WHERE id=?",String.class,cuota));
+        assertEquals(409,post(sec,"/api/secretaria/finanzas/pagos/"+pago+"/anular","{\"motivo\":\"Repetición\"}").statusCode());
+        assertEquals(200,post(sec,ruta+"/cobrar","{\"metodo\":\"EFECTIVO\",\"montoConfirmado\":300,\"version\":2}").statusCode());
+        assertEquals(2,jdbc.queryForObject("SELECT count(*) FROM pagos WHERE cuota_pago_id=?",Integer.class,cuota));
+        assertEquals(4,finanzas.historial(cuota).size());
+    }
+    @Test void ajusteBecaYPermisosFinancieros() throws Exception {
+        var sec=secretaria(); UUID cuota=emitirCuota(); String ruta="/api/secretaria/finanzas/"+cuota;
+        var ajuste=post(sec,ruta+"/ajustar","{\"tipo\":\"RENDIMIENTO\",\"porcentaje\":25,\"montoManual\":100,\"motivo\":\"Ingreso a mitad de mes\",\"version\":0}");
+        assertEquals(200,ajuste.statusCode(),ajuste.body());
+        assertEquals(0,new java.math.BigDecimal("100").compareTo(jdbc.queryForObject("SELECT monto FROM cuotas_pago WHERE id=?",java.math.BigDecimal.class,cuota)));
+        assertEquals(409,post(sec,ruta+"/ajustar","{\"tipo\":\"NINGUNA\",\"porcentaje\":0,\"motivo\":\"Solicitud desactualizada\",\"version\":0}").statusCode());
+        assertEquals(400,post(sec,ruta+"/ajustar","{\"tipo\":\"RENDIMIENTO\",\"porcentaje\":75,\"motivo\":\"No permitido\",\"version\":1}").statusCode());
+        assertEquals(403,post(login(usuario),ruta+"/cobrar","{\"metodo\":\"EFECTIVO\",\"montoConfirmado\":100,\"version\":1}").statusCode());
+        jdbc.update("DELETE FROM usuario_roles WHERE usuario_id=?",portero);
+        jdbc.update("INSERT INTO usuario_roles(usuario_id,rol_id) SELECT ?,id FROM roles WHERE codigo='ROLE_ADMIN'",portero);
+        var admin=login(portero);
+        assertEquals(403,post(admin,ruta+"/cobrar","{\"metodo\":\"EFECTIVO\",\"montoConfirmado\":100,\"version\":1}").statusCode());
+        var lista=admin.send(HttpRequest.newBuilder(URI.create(base()+"/api/admin/finanzas?mes="+YearMonth.now(lima))).GET().build(),HttpResponse.BodyHandlers.ofString());
+        assertEquals(200,lista.statusCode());
+    }
+    @Test void cambioDeCicloConservaMensualidadPagadaYBeca() throws Exception {
+        jdbc.update("UPDATE matriculas SET beca_tipo='ECONOMICA',beca_porcentaje=50 WHERE id=?",matricula);
+        UUID cuota=emitirCuota();
+        finanzas.cobrar(cuota,new com.academiacirculo.academia.pagos.FinanzasService.Cobro(com.academiacirculo.academia.pagos.FinanzasService.Metodo.YAPE,new java.math.BigDecimal("150"),0L),portero);
+        var sec=secretaria();
+        assertEquals(200,post(sec,rutaMovimiento(),movimiento("RETIRO",ciclo,turno)).statusCode());
+        var res=post(sec,"/api/secretaria/matriculas","{\"estudianteId\":\""+estudiante+"\",\"cicloId\":\""+ciclo+"\",\"turnoId\":\""+turno+"\"}");
+        assertEquals(201,res.statusCode(),res.body());
+        assertEquals(1,jdbc.queryForObject("SELECT count(*) FROM cuotas_pago WHERE estudiante_id=?",Integer.class,estudiante));
+        assertEquals("PAGADO",jdbc.queryForObject("SELECT estado FROM cuotas_pago WHERE id=?",String.class,cuota));
+        assertEquals(50,jdbc.queryForObject("SELECT beca_porcentaje FROM matriculas WHERE estudiante_id=? AND estado='ACTIVA'",Integer.class,estudiante));
+    }
+
+    @Autowired com.academiacirculo.academia.pagos.ReportesFinancieros reportesFinancieros;
+    @Test void constanciaYExcelRealesRestringidosConservanNombreDelCobro() throws Exception {
+        var sec=secretaria();UUID cuota=emitirCuota();
+        finanzas.cobrar(cuota,new com.academiacirculo.academia.pagos.FinanzasService.Cobro(com.academiacirculo.academia.pagos.FinanzasService.Metodo.TRANSFERENCIA,new java.math.BigDecimal("300"),0L),portero);
+        UUID pago=jdbc.queryForObject("SELECT id FROM pagos WHERE cuota_pago_id=?",UUID.class,cuota);
+        jdbc.update("UPDATE usuarios SET nombres='Nombre cambiado' WHERE id=?",usuario);
+        byte[] pdf=reportesFinancieros.constancia(pago);
+        try(var documento=org.apache.pdfbox.Loader.loadPDF(pdf)) {
+            String texto=new org.apache.pdfbox.text.PDFTextStripper().getText(documento);
+            assertTrue(texto.contains("Prueba Automática"));assertFalse(texto.contains("Nombre cambiado"));
+            assertTrue(texto.contains("300.00"));assertTrue(texto.contains("TRANSFERENCIA"));
+        }
+        byte[] excel=reportesFinancieros.excel(LocalDate.now(lima).withDayOfMonth(1));
+        try(var libro=new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(excel))) {
+            assertEquals(2,libro.getNumberOfSheets());assertNotNull(libro.getSheet("Mensualidades"));assertNotNull(libro.getSheet("Cobros del mes"));
+        }
+        String url=base()+"/api/admin/finanzas/excel?mes="+YearMonth.now(lima);
+        assertEquals(403,sec.send(HttpRequest.newBuilder(URI.create(url)).GET().build(),HttpResponse.BodyHandlers.ofByteArray()).statusCode());
+        assertEquals(403,login(usuario).send(HttpRequest.newBuilder(URI.create(base()+"/api/secretaria/finanzas/pagos/"+pago+"/constancia")).GET().build(),HttpResponse.BodyHandlers.ofByteArray()).statusCode());
+    }
+    @Test void becaRendimientoNoSeArrastraYOtroCobroConcurrenteEsRechazado() {
+        jdbc.update("UPDATE matriculas SET beca_tipo='RENDIMIENTO',beca_porcentaje=50,beca_mes=? WHERE id=?",LocalDate.now(lima).withDayOfMonth(1).minusMonths(1),matricula);
+        UUID cuota=emitirCuota();
+        assertEquals(0,new java.math.BigDecimal("300").compareTo(jdbc.queryForObject("SELECT monto FROM cuotas_pago WHERE id=?",java.math.BigDecimal.class,cuota)));
+        var solicitud=new com.academiacirculo.academia.pagos.FinanzasService.Cobro(com.academiacirculo.academia.pagos.FinanzasService.Metodo.EFECTIVO,new java.math.BigDecimal("300"),0L);
+        java.util.function.Supplier<Boolean> cobrar=()->{try{finanzas.cobrar(cuota,solicitud,portero);return true;}catch(ConflictoDeDatosException e){return false;}};
+        var a=CompletableFuture.supplyAsync(cobrar);var b=CompletableFuture.supplyAsync(cobrar);
+        assertNotEquals(a.join(),b.join());
+        assertEquals(1,jdbc.queryForObject("SELECT count(*) FROM pagos WHERE cuota_pago_id=?",Integer.class,cuota));
+    }
+    @Test void retiroNoGeneraMesesPosterioresYTarifaNoReescribeCuotas() {
+        UUID cuota=emitirCuota();LocalDate futuro=LocalDate.now(lima).withDayOfMonth(1).plusMonths(2);
+        try {
+            finanzas.tarifa(new com.academiacirculo.academia.pagos.FinanzasService.Tarifa(futuro,new java.math.BigDecimal("350"),"Nuevo precio próximo ciclo"),portero);
+            assertEquals(0,new java.math.BigDecimal("300").compareTo(jdbc.queryForObject("SELECT monto FROM cuotas_pago WHERE id=?",java.math.BigDecimal.class,cuota)));
+            assertThrows(IllegalArgumentException.class,()->finanzas.tarifa(new com.academiacirculo.academia.pagos.FinanzasService.Tarifa(LocalDate.now(lima).withDayOfMonth(1),new java.math.BigDecimal("350"),"No retroactivo"),portero));
+            limpiarFinanzas();
+            jdbc.update("UPDATE matriculas SET estado='RETIRADA',cerrada_en=? WHERE id=?",java.sql.Timestamp.from(LocalDate.now(lima).withDayOfMonth(1).minusDays(1).atStartOfDay(lima).toInstant()),matricula);
+            assertEquals(0,finanzas.generarAlumno(estudiante,LocalDate.now(lima).withDayOfMonth(1),portero));
+        } finally {jdbc.update("DELETE FROM tarifas_mensuales WHERE desde=?",futuro);}
+    }
+
+    @Test void dashboardAdministradorConsultaDoceMesesSinAccesoSecretaria() throws Exception {
+        var sec=secretaria();String ruta=base()+"/api/admin/dashboard?anio="+LocalDate.now(lima).getYear();
+        assertEquals(403,sec.send(HttpRequest.newBuilder(URI.create(ruta)).GET().build(),HttpResponse.BodyHandlers.ofString()).statusCode());
+        jdbc.update("DELETE FROM usuario_roles WHERE usuario_id=?",portero);
+        jdbc.update("INSERT INTO usuario_roles(usuario_id,rol_id) SELECT ?,id FROM roles WHERE codigo='ROLE_ADMIN'",portero);
+        var res=login(portero).send(HttpRequest.newBuilder(URI.create(ruta)).GET().build(),HttpResponse.BodyHandlers.ofString());
+        assertEquals(200,res.statusCode(),res.body());assertTrue(res.body().contains("\"mes\":12"));assertTrue(res.body().contains("\"pendiente\""));
+    }
+
+    @Autowired com.academiacirculo.academia.pagos.ControlAccesoAlumno controlAcceso;
+    @Test void deudaRestringePortalYEntradaPeroPermiteSalidaYSeLevantaAlPagar() throws Exception {
+        var sec=secretaria();var alumno=login(usuario);UUID cuota=emitirCuota();
+        var qr=service.generar(usuario);service.marcar(qr.contenido(),"ENTRADA",portero);
+        jdbc.update("UPDATE cuotas_pago SET fecha_vencimiento=? WHERE id=?",LocalDate.now(lima).minusDays(6),cuota);
+        assertFalse(controlAcceso.estado(usuario).habilitado());
+        assertEquals(403,post(alumno,"/api/estudiante/mi-qr","{}").statusCode());
+        assertThrows(ConflictoDeDatosException.class,()->service.marcar(qr.contenido(),"ENTRADA",portero));
+        assertNotNull(service.marcar(qr.contenido(),"SALIDA",portero).registro().salidaEn());
+        var estado=alumno.send(HttpRequest.newBuilder(URI.create(base()+"/api/estudiante/estado-acceso")).GET().build(),HttpResponse.BodyHandlers.ofString());
+        assertEquals(200,estado.statusCode());assertTrue(estado.body().contains("\"deudaVencida\":true"));
+        assertEquals(200,post(sec,"/api/secretaria/finanzas/"+cuota+"/cobrar","{\"metodo\":\"EFECTIVO\",\"montoConfirmado\":300,\"version\":0}").statusCode());
+        assertTrue(controlAcceso.estado(usuario).habilitado());
+        assertEquals(200,post(alumno,"/api/estudiante/mi-qr","{}").statusCode());
+    }
+    @Test void saldoSoloApoderadoVinculadoSinExponerAlAlumnoNiAOtrosApoderados() throws Exception {
+        emitirCuota();UUID tutor=crearUsuario("ROLE_APODERADO"), ajeno=crearUsuario("ROLE_APODERADO"),perfil=UUID.randomUUID();
+        jdbc.update("INSERT INTO apoderados(id,usuario_id) VALUES (?,?)",perfil,tutor);
+        jdbc.update("INSERT INTO estudiante_apoderados(estudiante_id,apoderado_id,parentesco) VALUES (?,?,'PADRE')",estudiante,perfil);
+        try {
+            assertFalse(controlAcceso.estado(usuario).mostrarSaldo());assertNull(controlAcceso.estado(usuario).pendiente());
+            String url=base()+"/api/apoderado/hijos/"+estudiante+"/saldo";
+            var res=login(tutor).send(HttpRequest.newBuilder(URI.create(url)).GET().build(),HttpResponse.BodyHandlers.ofString());
+            assertEquals(200,res.statusCode());assertTrue(res.body().contains("300"));
+            assertEquals(404,login(ajeno).send(HttpRequest.newBuilder(URI.create(url)).GET().build(),HttpResponse.BodyHandlers.ofString()).statusCode());
+            jdbc.update("UPDATE matriculas SET estado='RETIRADA',cerrada_en=CURRENT_TIMESTAMP WHERE id=?",matricula);
+            assertFalse(controlAcceso.estado(usuario).habilitado());
+            assertEquals(0,new java.math.BigDecimal("300").compareTo(controlAcceso.saldoApoderado(tutor,estudiante)));
+        } finally {jdbc.update("DELETE FROM apoderados WHERE id=?",perfil);jdbc.update("DELETE FROM usuarios WHERE id IN (?,?)",tutor,ajeno);}
     }
     HttpClient cliente() {
         return HttpClient.newBuilder().cookieHandler(new CookieManager(null,CookiePolicy.ACCEPT_ALL)).build();

@@ -9,5 +9,7 @@ public record RegistrarMatriculaRequest(
 
         @NotNull(message = "Selecciona un ciclo.") UUID cicloId,
 
-        @NotNull(message = "Selecciona un turno.") UUID turnoId) {
+        @NotNull(message = "Selecciona un turno.") UUID turnoId,
+        @jakarta.validation.Valid com.academiacirculo.academia.pagos.FinanzasService.Beca beca) {
+    public RegistrarMatriculaRequest(UUID estudianteId,UUID cicloId,UUID turnoId) {this(estudianteId,cicloId,turnoId,null);}
 }

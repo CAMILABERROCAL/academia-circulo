@@ -1,3 +1,4 @@
+import Pagos from './Pagos'
 import GestionMatricula from './GestionMatricula'
 import FichaEstudiante from './FichaEstudiante'
 import { useEffect, useState } from 'react'
@@ -57,7 +58,7 @@ export default function PanelSecretaria({
 const [alumnoParaMatricular, setAlumnoParaMatricular] =
   useState<EstudianteResumen | null>(null)
 const [seccion, setSeccion] =
-  useState<'inicio' | 'alumnos' | 'apoderados' | 'ciclos'>('inicio')
+  useState<'inicio' | 'alumnos' | 'apoderados' | 'ciclos' | 'pagos'>('inicio')
 
   useEffect(() => {
     const controlador = new AbortController()
@@ -225,6 +226,7 @@ const [seccion, setSeccion] =
             Ciclos
           </button>
 
+          <button type="button" className={`ps-menu-opcion ${seccion === 'pagos' ? 'ps-menu-activo' : ''}`} onClick={() => setSeccion('pagos')}>S/ Mensualidades y pagos</button>
         </nav>
 
         <div className="ps-lateral-pie">
@@ -254,6 +256,7 @@ const [seccion, setSeccion] =
           </div>
         </header>
 
+        {seccion === 'pagos' && <main className="ps-contenido"><Pagos /></main>}
         {seccion === 'inicio' && (
   <main className="ps-contenido" id="inicio-secretaria">
     {errorSesion && (

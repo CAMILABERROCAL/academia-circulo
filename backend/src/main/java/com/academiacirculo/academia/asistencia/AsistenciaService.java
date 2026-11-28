@@ -16,7 +16,8 @@ public class AsistenciaService {
     private static final ZoneId LIMA = ZoneId.of("America/Lima");
     private final JdbcTemplate jdbc;
     private final SecureRandom random = new SecureRandom();
-    public AsistenciaService(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    private final com.academiacirculo.academia.pagos.ControlAccesoAlumno control;
+    public AsistenciaService(JdbcTemplate jdbc,com.academiacirculo.academia.pagos.ControlAccesoAlumno control) { this.jdbc = jdbc;this.control=control; }
 
     public record Qr(String contenido, Instant expiraEn) {}
     public record Registro(UUID id, String codigo, String alumno, String ciclo, String turno,
@@ -76,6 +77,7 @@ public class AsistenciaService {
         UUID id;
         String mensaje;
         if ("ENTRADA".equals(tipo)) {
+            control.validarEntrada(a.estudiante());
             if (!existentes.isEmpty()) {
                 id = (UUID) existentes.getFirst().get("id");
                 mensaje = "La entrada ya estaba registrada. No se duplicó.";
@@ -88,7 +90,7 @@ public class AsistenciaService {
                 Instant fin = fecha.atTime(horario[1]).atZone(LIMA).toInstant();
                 if (ahora.isBefore(inicio.minusSeconds(3600)) || !ahora.isBefore(fin))
                     throw new ConflictoDeDatosException("Fuera de horario: entrada desde una hora antes del turno hasta su finalización.");
-                String estado = ahora.isAfter(inicio.plusSeconds(600)) ? "TARDANZA" : "PUNTUAL";
+                String estado = ahora.isAfter(inicio.plusSeconds(900)) ? "TARDANZA" : "PUNTUAL";
                 id = jdbc.queryForObject("""
                     INSERT INTO asistencias_acceso(matricula_id, fecha, entrada_en, entrada_por, hora_programada, estado)
                     VALUES (?, ?, ?, ?, ?, ?) RETURNING id

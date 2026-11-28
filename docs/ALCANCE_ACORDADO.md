@@ -108,3 +108,21 @@ La base original tiene autenticación, ficha de alumno, vínculos de apoderados,
 - Respuesta de alta con Cache-Control no-store. Respuesta nueva: ficha y passwordTemporal; frontend y backend deben actualizarse juntos.
 - 26 pruebas backend aprobadas con PostgreSQL 17.6 y Java 25, incluyendo alta por HTTP, verificación del hash, ingreso con clave generada, cambio obligatorio y ausencia de clave en consultas de ficha.
 - Frontend build/lint aprobados; flujo de alta y entrega de clave revisado en Chromium con API simulada. Sin despliegue ni pruebas en cámara física todavía.
+
+
+## Quinto bloque: mensualidades, becas, cobros y acceso por deuda (28/11/2026)
+
+- V26 extiende planes, cuotas y pagos originales; V27 conserva los datos del alumno/responsable al emitir cada constancia. Las migraciones previas permanecen intactas.
+- Emisión al matricular y tarea horaria de recuperación de meses desde la activación financiera. Secretaría puede verificar/generar un mes manualmente. No se inventan deudas de meses anteriores a la activación. El retiro detiene cargos posteriores, sin borrar los anteriores.
+- Una cuota por alumno y mes, incluso con cambio/continuidad de matrícula. Tarifa inicial S/300, nuevas tarifas solo para meses futuros. Sin cobro de matrícula ni pagos parciales.
+- Beca en la matrícula: económica 25/50 % persistente; rendimiento 25/50 % para el primer mes del ciclo, reajustable por mensualidad. Cambio de ciclo conserva condiciones. Ajuste proporcional del primer mes con motivo, sin superar el importe descontado.
+- Secretaría registra efectivo, transferencia, Yape o Plin desde una tabla; sin número externo de operación. Bloqueos transaccionales y versión de cuota impiden cobros duplicados o solicitudes sobre montos desactualizados.
+- Anulación de registro incorrecto con motivo, responsable e historial; no devolución de dinero. Se conservan los pagos anulados y sus constancias.
+- PDF interno con código de pago, alumno, mensualidad, importe, medio, hora Lima y responsable; muestra estado actual, incluido ANULADO. No es comprobante tributario. Usa Apache PDFBox 3.0.8.
+- Excel financiero solo administrador, con hojas de mensualidades y cobros por fecha efectiva de recepción. Apache POI 6.0.0. Celdas de texto sin fórmulas procedentes de entradas de usuarios.
+- Dashboard administrador: ingresos por mes/año y medio, alumnos activos, matrículas y deuda actual; conserva consulta histórica. Asistencia y ranking aún pendientes en este dashboard.
+- Cinco días calendario de tolerancia; desde el sexto se bloquean las APIs académicas del alumno y una nueva entrada. La salida física no se bloquea por deuda. El registro de pago habilita el acceso; la pantalla revisa cada 30 segundos y permite actualización manual.
+- Alumno sin apoderado consulta solo saldo pendiente; con apoderado se oculta el importe al alumno y se muestra exclusivamente al apoderado vinculado. Un apoderado ajeno recibe 404. El apoderado conserva acceso aunque exista deuda.
+- Tolerancia de tardanza ajustada a 15 minutos. QR aún temporal: pendiente conversión a credencial fija, descarga, búsqueda manual, faltas automáticas, justificaciones y reportes de asistencia.
+- Validación: 36 pruebas backend aprobadas con Java 25/PostgreSQL 17.6, incluyendo concurrencia de cobro, becas, anulaciones, conservación al cambiar matrícula, lectura real de PDF/Excel, permisos, saldo vinculado y desbloqueo después de pago. Frontend build/lint; interfaz revisada con API simulada, no evidencia de producción.
+- Pendientes principales: asistencia definitiva, horarios precargados, notas/ranking/publicación semanal y sus exportaciones, despliegue gratuito, cámara física y pruebas integradas finales. No está publicado ni instalado automáticamente en la laptop.
