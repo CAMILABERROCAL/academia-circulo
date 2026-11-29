@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import QRCode from 'qrcode'
 import type { IScannerControls } from '@zxing/browser'
-import { consultar, enviar } from '../lib/api'
+import { consultar, enviar, enviarArchivo } from '../lib/api'
 import type { Sesion } from '../lib/api'
 import './Asistencia.css'
 import './PanelSecretaria.css'
@@ -25,6 +25,7 @@ export function AsistenciaAlumno() {
   const [inasistencias, setInasistencias] = useState<Inasistencia[]>([])
   const [inasistenciaId, setInasistenciaId] = useState('')
   const [motivoJustificacion, setMotivoJustificacion] = useState('')
+  const [archivoJustificacion, setArchivoJustificacion] = useState<File | null>(null)
   const [enviandoJustificacion, setEnviandoJustificacion] = useState(false)
   const [mensajeJustificacion, setMensajeJustificacion] = useState('')
   const [errorJustificacion, setErrorJustificacion] = useState('')
@@ -41,8 +42,9 @@ export function AsistenciaAlumno() {
     setEnviandoJustificacion(true)
     try {
       await enviar<void>('/api/estudiante/justificaciones', { asistenciaId: inasistenciaId, motivo: motivoJustificacion.trim() })
+      if (archivoJustificacion) await enviarArchivo(`/api/estudiante/justificaciones/${inasistenciaId}/archivo`, archivoJustificacion)
       setMensajeJustificacion('Tu solicitud fue enviada a secretaría.')
-      setMotivoJustificacion(''); setInasistenciaId('')
+      setMotivoJustificacion(''); setInasistenciaId(''); setArchivoJustificacion(null)
       await cargarJustificaciones()
     } catch(e) { setErrorJustificacion(mensaje(e)) }
     finally { setEnviandoJustificacion(false) }
@@ -79,11 +81,13 @@ export function AsistenciaAlumno() {
         </select>
       </label>
       <label>Motivo <textarea value={motivoJustificacion} onChange={e => setMotivoJustificacion(e.target.value)} maxLength={1000} rows={4} placeholder="Explica brevemente el motivo de tu inasistencia." /></label>
+      <label>Documento o imagen (opcional, máximo 5 MB) <input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" onChange={e => setArchivoJustificacion(e.target.files?.[0] ?? null)} /></label>
+      {archivoJustificacion && <small>Archivo seleccionado: {archivoJustificacion.name}</small>}
       <button className="ps-boton-primario" type="submit" disabled={enviandoJustificacion || !inasistenciaId}>{enviandoJustificacion ? 'Enviando…' : 'Enviar solicitud'}</button>
     </form>
-    <div className="as-tabla"><table><caption>Estado de mis solicitudes</caption><thead><tr><th>Fecha</th><th>Estado</th><th>Observación de secretaría</th></tr></thead><tbody>
-      {inasistencias.filter(i => i.estado).map(i => <tr key={i.asistenciaId}><td>{i.fecha.split('-').reverse().join('/')}</td><td>{i.estado}</td><td>{i.observacionRevision || '—'}</td></tr>)}
-      {!inasistencias.some(i => i.estado) && <tr><td colSpan={3}>No tienes solicitudes registradas.</td></tr>}
+    <div className="as-tabla"><table><caption>Estado de mis solicitudes</caption><thead><tr><th>Fecha</th><th>Estado</th><th>Observación de secretaría</th><th>Archivo</th></tr></thead><tbody>
+      {inasistencias.filter(i => i.estado).map(i => <tr key={i.asistenciaId}><td>{i.fecha.split('-').reverse().join('/')}</td><td>{i.estado}</td><td>{i.observacionRevision || '—'}</td><td>{i.motivo ? <a href={`/api/estudiante/justificaciones/${i.asistenciaId}/archivo`}>Ver archivo</a> : '—'}</td></tr>)}
+      {!inasistencias.some(i => i.estado) && <tr><td colSpan={4}>No tienes solicitudes registradas.</td></tr>}
     </tbody></table></div>
   </section>
 }
