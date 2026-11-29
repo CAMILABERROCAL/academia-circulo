@@ -11,8 +11,8 @@ El administrador y el director inicial se crean con los inicializadores existent
 
 ## Reglas actuales
 - Fecha y horarios en America/Lima; el servidor fija la hora, no el dispositivo.
-- QR opaco aleatorio de 256 bits, válido 5 minutos. No incluye nombre, DNI ni contraseña.
-- Un QR vigente por alumno. Generar otro invalida el anterior. En la BD solo se guarda SHA-256.
+- QR opaco permanente derivado mediante HMAC-SHA256 de la identidad interna del alumno y una clave secreta del servidor. No incluye nombre, DNI ni contraseña.
+- El mismo QR se devuelve en cada consulta, incluso tras cerrar sesión o renovar matrícula. En la BD solo se guarda SHA-256; el secreto nunca se almacena en Git.
 - Credencial temporal reutilizable para entrada y salida durante su vigencia; no es un token de un solo uso. No compartir su imagen.
 - Una entrada y una salida por matrícula y día. No admite múltiples reingresos el mismo día ni turnos nocturnos que crucen medianoche.
 - Entrada: día con horario, ciclo dentro de fechas, matrícula activa y alumno/cuenta/turno habilitados. Desde 60 minutos antes hasta antes de finalizar el turno.
@@ -25,7 +25,7 @@ El administrador y el director inicial se crean con los inicializadores existent
 ## Publicación
 El Dockerfile compila React y lo incluye en Spring Boot. Frontend y API comparten origen, para conservar las cookies de sesión y CSRF. Requiere PostgreSQL persistente y HTTPS en el proveedor.
 
-Variables: DB_URL (formato jdbc:postgresql://...), DB_USERNAME, DB_PASSWORD. El puerto acepta PORT o SERVER_PORT. Configurar secretos únicamente en el proveedor. Nunca guardar credenciales ni respaldos con datos personales en Git.
+Variables: DB_URL (formato jdbc:postgresql://...), DB_USERNAME, DB_PASSWORD y QR_SECRET (secreto aleatorio de al menos 32 bytes, persistente entre reinicios y común a todas las instancias). Si se cambia, se invalidan todos los QR y deben regenerarse/reasignarse. El puerto acepta PORT o SERVER_PORT. Configurar secretos únicamente en el proveedor. Nunca guardar credenciales ni respaldos con datos personales en Git.
 
 La imagen ejecuta como usuario sin privilegios. La compilación Docker omite pruebas porque necesitan PostgreSQL: ejecutar las pruebas por separado antes de publicar.
 
@@ -44,7 +44,7 @@ Prueba física pendiente: dos dispositivos, uno con QR del alumno y otro con cá
 - Java 25: compilación correcta.
 - PostgreSQL 17.6 vacío: 23 migraciones aplicadas.
 - Maven: 11 pruebas aprobadas (10 de asistencia y seguridad + 1 de arranque).
-- Incluye doble lectura simultánea, expiración, renovación, salida sin entrada, matrícula cancelada, horario inexistente, ciclo fuera de fechas y acceso por roles.
+- Incluye doble lectura simultánea, QR permanente, salida sin entrada, matrícula cancelada, horario inexistente, ciclo fuera de fechas y acceso por roles.
 - Frontend: compilación de producción y lint sin errores ni advertencias.
 - Dockerfile preparado; imagen y despliegue remoto aún no verificados.
 
