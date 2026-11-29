@@ -15,7 +15,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import static org.junit.jupiter.api.Assertions.*;
 
-@SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,properties="academia.finanzas.emision-automatica=false")
+@SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,properties={"academia.finanzas.emision-automatica=false","app.qr.secret=clave-de-prueba-con-32-bytes-minimo-123456"})
 class AsistenciaIntegrationTests {
     @Autowired AsistenciaService service;
     @Autowired JdbcTemplate jdbc;
@@ -84,18 +84,14 @@ class AsistenciaIntegrationTests {
         assertTrue(service.propias(usuario).isEmpty());
     }
     @Test void rechazaQrInvalido() { assertThrows(IllegalArgumentException.class,()->service.marcar("1234","ENTRADA",portero)); }
-    @Test void rechazaQrVencido() {
-        var qr=service.generar(usuario);
-        jdbc.update("UPDATE credenciales_qr_acceso SET expira_en=? WHERE estudiante_id=?",Timestamp.from(Instant.now().minusSeconds(1)),estudiante);
-        assertThrows(ConflictoDeDatosException.class,()->service.marcar(qr.contenido(),"ENTRADA",portero));
-    }
-    @Test void renovarInvalidaAnteriorYNoGuardaTokenEnClaro() {
-        var anterior=service.generar(usuario); var nuevo=service.generar(usuario);
-        assertNotEquals(anterior.contenido(),nuevo.contenido());
+    @Test void qrPermanenteSeMantieneYNoGuardaTokenEnClaro() {
+        var primero=service.generar(usuario); var segundo=service.generar(usuario);
+        assertEquals(primero.contenido(),segundo.contenido());
+        assertNull(primero.expiraEn()); assertNull(segundo.expiraEn());
         String almacenado=jdbc.queryForObject("SELECT token_hash FROM credenciales_qr_acceso WHERE estudiante_id=?",String.class,estudiante);
-        assertEquals(64,almacenado.length()); assertNotEquals(nuevo.contenido(),almacenado);
-        assertThrows(ConflictoDeDatosException.class,()->service.marcar(anterior.contenido(),"ENTRADA",portero));
-        assertNotNull(service.marcar(nuevo.contenido(),"ENTRADA",portero).registro());
+        assertEquals(64,almacenado.length()); assertEquals(AsistenciaService.hash(primero.contenido()),almacenado);
+        assertNotEquals(primero.contenido(),almacenado);
+        assertNotNull(service.marcar(segundo.contenido(),"ENTRADA",portero).registro());
     }
     @Test void rechazaMatriculaInactiva() {
         var qr=service.generar(usuario);
