@@ -117,3 +117,16 @@ export async function consultar<T>(
 
   return respuesta.json() as Promise<T>
 }
+
+export async function enviarArchivo(ruta: string, archivo: File): Promise<void> {
+  const token = await obtenerCsrf()
+  const datos = new FormData()
+  datos.append('archivo', archivo)
+  const respuesta = await fetch(ruta, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'X-XSRF-TOKEN': token },
+    body: datos,
+  })
+  await comprobarRespuesta(respuesta)
+}
