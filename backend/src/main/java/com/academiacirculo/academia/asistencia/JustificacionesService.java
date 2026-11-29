@@ -61,14 +61,14 @@ public class JustificacionesService {
     }
 
 
-    public record Inasistencia(UUID asistenciaId, LocalDate fecha, String motivo,
-            String estado, Instant solicitadoEn, String observacionRevision) {}
+    public record Inasistencia(UUID asistenciaId, UUID id, LocalDate fecha, String motivo,
+            String estado, Instant solicitadoEn, String observacionRevision, boolean tieneArchivo) {}
 
     @Transactional(readOnly = true)
     public List<Inasistencia> listarPropias(UUID usuario) {
         return jdbc.query("""
-            SELECT a.id asistencia_id, s.fecha, j.motivo, j.estado,
-                   j.solicitado_en, j.observacion_revision
+            SELECT a.id asistencia_id, j.id, s.fecha, j.motivo, j.estado,
+                   j.solicitado_en, j.observacion_revision, (j.archivo_clave IS NOT NULL) tiene_archivo
             FROM asistencias a
             JOIN sesiones_clase s ON s.id=a.sesion_clase_id
             JOIN matriculas m ON m.id=a.matricula_id
@@ -78,11 +78,11 @@ public class JustificacionesService {
             ORDER BY s.fecha DESC
             LIMIT 200
             """, (rs, n) -> new Inasistencia(
-                rs.getObject("asistencia_id", UUID.class),
+                rs.getObject("asistencia_id", UUID.class), rs.getObject("id", UUID.class),
                 rs.getObject("fecha", LocalDate.class), rs.getString("motivo"),
                 rs.getString("estado"),
                 rs.getTimestamp("solicitado_en") == null ? null : rs.getTimestamp("solicitado_en").toInstant(),
-                rs.getString("observacion_revision")), usuario);
+                rs.getString("observacion_revision"), rs.getBoolean("tiene_archivo")), usuario);
     }
 
     @Transactional
