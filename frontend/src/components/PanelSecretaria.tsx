@@ -11,6 +11,7 @@ import ListadoApoderados from './ListadoApoderados'
 import GestionCiclos from './GestionCiclos'
 import RegistrarMatricula from './RegistrarMatricula'
 import InicioSecretaria from './InicioSecretaria'
+import Justificaciones from './Justificaciones'
 
 
 type EstudianteResumen = {
@@ -58,7 +59,7 @@ export default function PanelSecretaria({
 const [alumnoParaMatricular, setAlumnoParaMatricular] =
   useState<EstudianteResumen | null>(null)
 const [seccion, setSeccion] =
-  useState<'inicio' | 'alumnos' | 'apoderados' | 'ciclos' | 'pagos'>('inicio')
+  useState<'inicio' | 'alumnos' | 'apoderados' | 'ciclos' | 'pagos' | 'justificaciones'>('inicio')
 
   useEffect(() => {
     const controlador = new AbortController()
@@ -226,6 +227,7 @@ const [seccion, setSeccion] =
             Ciclos
           </button>
 
+          <button type="button" className={`ps-menu-opcion ${seccion === 'justificaciones' ? 'ps-menu-activo' : ''}`} onClick={() => setSeccion('justificaciones')}>Justificaciones</button>
           <button type="button" className={`ps-menu-opcion ${seccion === 'pagos' ? 'ps-menu-activo' : ''}`} onClick={() => setSeccion('pagos')}>S/ Mensualidades y pagos</button>
         </nav>
 
@@ -257,6 +259,7 @@ const [seccion, setSeccion] =
         </header>
 
         {seccion === 'pagos' && <main className="ps-contenido"><Pagos /></main>}
+        {seccion === 'justificaciones' && <main className="ps-contenido"><Justificaciones /></main>}
         {seccion === 'inicio' && (
   <main className="ps-contenido" id="inicio-secretaria">
     {errorSesion && (
