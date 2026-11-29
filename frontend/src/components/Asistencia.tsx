@@ -21,6 +21,32 @@ export function AsistenciaAlumno() {
   const [ocupado, setOcupado] = useState(false)
   const [error, setError] = useState('')
   const [registros, setRegistros] = useState<Registro[]>([])
+  type Inasistencia = { asistenciaId: string; fecha: string; motivo: string | null; estado: string | null; solicitadoEn: string | null; observacionRevision: string | null }
+  const [inasistencias, setInasistencias] = useState<Inasistencia[]>([])
+  const [inasistenciaId, setInasistenciaId] = useState('')
+  const [motivoJustificacion, setMotivoJustificacion] = useState('')
+  const [enviandoJustificacion, setEnviandoJustificacion] = useState(false)
+  const [mensajeJustificacion, setMensajeJustificacion] = useState('')
+  const [errorJustificacion, setErrorJustificacion] = useState('')
+  const cargarJustificaciones = useCallback(async () => {
+    try { setInasistencias(await consultar<Inasistencia[]>('/api/estudiante/justificaciones')); setErrorJustificacion('') }
+    catch(e) { setErrorJustificacion(mensaje(e)) }
+  }, [])
+  useEffect(() => { void cargarJustificaciones() }, [cargarJustificaciones])
+  async function enviarJustificacion(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault(); setErrorJustificacion(''); setMensajeJustificacion('')
+    if (!inasistenciaId || motivoJustificacion.trim().length < 5) {
+      setErrorJustificacion('Selecciona una inasistencia y explica el motivo (mínimo 5 caracteres).'); return
+    }
+    setEnviandoJustificacion(true)
+    try {
+      await enviar<void>('/api/estudiante/justificaciones', { asistenciaId: inasistenciaId, motivo: motivoJustificacion.trim() })
+      setMensajeJustificacion('Tu solicitud fue enviada a secretaría.')
+      setMotivoJustificacion(''); setInasistenciaId('')
+      await cargarJustificaciones()
+    } catch(e) { setErrorJustificacion(mensaje(e)) }
+    finally { setEnviandoJustificacion(false) }
+  }
   useEffect(() => {
     const c = new AbortController()
     consultar<Registro[]>('/api/estudiante/mis-asistencias', c.signal).then(setRegistros).catch(e => { if (!c.signal.aborted) setError(mensaje(e)) })
@@ -41,6 +67,24 @@ export function AsistenciaAlumno() {
       {qr && <p>QR permanente activo.</p>}
       <button className="ps-boton-primario" disabled={ocupado} onClick={() => void cargarQr()}>{ocupado ? 'Cargando…' : 'Mostrar mi QR'}</button></div>
     <h3>Mis entradas y salidas</h3><button className="ps-boton-secundario" onClick={() => { setError(''); void consultar<Registro[]>('/api/estudiante/mis-asistencias').then(setRegistros).catch(e => setError(mensaje(e))) }}>Actualizar asistencia</button><Tabla registros={registros} />
+    <h3>Solicitar justificación de inasistencia</h3>
+    <p>Esta sección muestra las inasistencias de clases registradas en el sistema académico. Selecciona una y explica el motivo para que secretaría la revise.</p>
+    {errorJustificacion && <p className="ps-error" role="alert">{errorJustificacion}</p>}
+    {mensajeJustificacion && <p className="as-exito" role="status">{mensajeJustificacion}</p>}
+    <form className="as-controles" onSubmit={enviarJustificacion}>
+      <label>Inasistencia
+        <select value={inasistenciaId} onChange={e => setInasistenciaId(e.target.value)}>
+          <option value="">Selecciona una fecha</option>
+          {inasistencias.filter(i => !i.estado || i.estado === 'RECHAZADA').map(i => <option key={i.asistenciaId} value={i.asistenciaId}>{i.fecha.split('-').reverse().join('/')} {i.estado === 'RECHAZADA' ? '· Solicitud rechazada' : ''}</option>)}
+        </select>
+      </label>
+      <label>Motivo <textarea value={motivoJustificacion} onChange={e => setMotivoJustificacion(e.target.value)} maxLength={1000} rows={4} placeholder="Explica brevemente el motivo de tu inasistencia." /></label>
+      <button className="ps-boton-primario" type="submit" disabled={enviandoJustificacion || !inasistenciaId}>{enviandoJustificacion ? 'Enviando…' : 'Enviar solicitud'}</button>
+    </form>
+    <div className="as-tabla"><table><caption>Estado de mis solicitudes</caption><thead><tr><th>Fecha</th><th>Estado</th><th>Observación de secretaría</th></tr></thead><tbody>
+      {inasistencias.filter(i => i.estado).map(i => <tr key={i.asistenciaId}><td>{i.fecha.split('-').reverse().join('/')}</td><td>{i.estado}</td><td>{i.observacionRevision || '—'}</td></tr>)}
+      {!inasistencias.some(i => i.estado) && <tr><td colSpan={3}>No tienes solicitudes registradas.</td></tr>}
+    </tbody></table></div>
   </section>
 }
 type Props = { sesion: Sesion; ocupado: boolean; errorSesion: string; onSalir: () => Promise<void> }
