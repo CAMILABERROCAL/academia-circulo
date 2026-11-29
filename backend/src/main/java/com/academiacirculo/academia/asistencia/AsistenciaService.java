@@ -51,6 +51,22 @@ public class AsistenciaService {
     }
 
     @Transactional
+    public Marcacion marcarPorCelular(String celular, String tipo, UUID responsable) {
+        if (celular == null) throw new IllegalArgumentException("Ingresa el celular del alumno.");
+        String normalizado = celular.replaceAll("[\\s-]", "").replaceFirst("^\\+51", "");
+        if (!normalizado.matches("9[0-9]{8}")) throw new IllegalArgumentException("Ingresa un celular peruano válido de 9 dígitos.");
+        var alumnos = jdbc.query("""
+            SELECT e.id FROM estudiantes e JOIN usuarios u ON u.id=e.usuario_id
+            JOIN matriculas m ON m.estudiante_id=e.id AND m.estado='ACTIVA'
+            WHERE e.estado='ACTIVO' AND u.estado='ACTIVO'
+              AND regexp_replace(regexp_replace(btrim(u.telefono), '^\\+51', ''), '[\\s-]', '', 'g')=?
+            ORDER BY m.fecha_inicio DESC NULLS LAST LIMIT 2
+            """, (rs,n) -> rs.getObject("id", UUID.class), normalizado);
+        if (alumnos.isEmpty()) throw new ConflictoDeDatosException("No se encontró un alumno activo con ese celular y matrícula vigente.");
+        if (alumnos.size() > 1) throw new ConflictoDeDatosException("El celular coincide con más de un alumno. Solicita apoyo de secretaría.");
+        return marcar(tokenPermanente(alumnos.getFirst()), tipo, responsable);
+    }
+    @Transactional
     public Marcacion marcar(String token, String tipo, UUID responsable) {
         if (token == null || !token.matches("AC1:[A-Za-z0-9_-]{43}"))
             throw new IllegalArgumentException("Este QR no pertenece a Academia Círculo.");
