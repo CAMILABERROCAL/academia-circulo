@@ -59,7 +59,6 @@ public class JustificacionesService {
         if (actualizadas != 1)
             throw new ConflictoDeDatosException("La solicitud ya fue revisada o cambió. Actualiza la lista.");
     }
-}
 
 
     public record Inasistencia(UUID asistenciaId, LocalDate fecha, String motivo,
@@ -108,3 +107,5 @@ public class JustificacionesService {
             throw new ConflictoDeDatosException("Ya existe una solicitud activa para esta inasistencia.");
         }
     }
+
+}
