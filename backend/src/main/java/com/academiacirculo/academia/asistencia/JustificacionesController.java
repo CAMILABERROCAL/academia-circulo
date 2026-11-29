@@ -11,6 +11,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.core.io.Resource;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import com.academiacirculo.academia.security.service.UsuarioPrincipal;
 
 @RestController
@@ -18,7 +21,8 @@ import com.academiacirculo.academia.security.service.UsuarioPrincipal;
 @PreAuthorize("hasAuthority('ROLE_SECRETARIA')")
 public class JustificacionesController {
     private final JustificacionesService service;
-    public JustificacionesController(JustificacionesService service) { this.service = service; }
+    private final ArchivoJustificacionService archivos;
+    public JustificacionesController(JustificacionesService service, ArchivoJustificacionService archivos) { this.service = service; this.archivos = archivos; }
 
     public record SolicitudRevision(
         @NotNull @Pattern(regexp="APROBADA|RECHAZADA") String estado,
@@ -39,4 +43,13 @@ public class JustificacionesController {
     }
 
 
+
+    @GetMapping("/{id}/archivo")
+    public ResponseEntity<Resource> descargar(@PathVariable UUID id) {
+        var archivo=archivos.descargar(id,true,null);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+            .contentType(MediaType.parseMediaType(archivo.mime()))
+            .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + archivo.nombre().replace("\"", "") + "\"")
+            .body(archivo.recurso());
+    }
 }
