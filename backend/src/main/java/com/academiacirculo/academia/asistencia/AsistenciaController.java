@@ -23,6 +23,16 @@ public class AsistenciaController {
     public ResponseEntity<AsistenciaService.Qr> qr(@AuthenticationPrincipal UsuarioPrincipal usuario) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.generar(usuario.getUsuarioId()));
     }
+    public record SolicitudCelular(@NotBlank @Pattern(regexp="[+0-9()\\s-]{9,20}", message="Celular no válido.") String celular,
+            @NotBlank @Pattern(regexp="ENTRADA|SALIDA") String tipo) {}
+
+    @PostMapping("/api/portero/marcaciones-por-celular")
+    @PreAuthorize("hasAuthority('ROLE_PORTERO')")
+    public ResponseEntity<AsistenciaService.Marcacion> marcarPorCelular(@Valid @RequestBody SolicitudCelular solicitud,
+            @AuthenticationPrincipal UsuarioPrincipal usuario) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+            .body(service.marcarPorCelular(solicitud.celular(), solicitud.tipo(), usuario.getUsuarioId()));
+    }
     @PostMapping("/api/portero/marcaciones")
     @PreAuthorize("hasAuthority('ROLE_PORTERO')")
     public ResponseEntity<AsistenciaService.Marcacion> marcar(@Valid @RequestBody Solicitud solicitud,
