@@ -2,7 +2,8 @@ package com.academiacirculo.academia.asistencia;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.security.SecureRandom;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 import java.sql.Timestamp;
 import java.time.*;
 import java.util.*;
@@ -15,9 +16,15 @@ import com.academiacirculo.academia.shared.exception.ConflictoDeDatosException;
 public class AsistenciaService {
     private static final ZoneId LIMA = ZoneId.of("America/Lima");
     private final JdbcTemplate jdbc;
-    private final SecureRandom random = new SecureRandom();
     private final com.academiacirculo.academia.pagos.ControlAccesoAlumno control;
-    public AsistenciaService(JdbcTemplate jdbc,com.academiacirculo.academia.pagos.ControlAccesoAlumno control) { this.jdbc = jdbc;this.control=control; }
+    private final byte[] qrSecret;
+    public AsistenciaService(JdbcTemplate jdbc,com.academiacirculo.academia.pagos.ControlAccesoAlumno control,
+            @org.springframework.beans.factory.annotation.Value("${app.qr.secret}") String qrSecret) {
+        this.jdbc = jdbc; this.control=control;
+        if (qrSecret == null || qrSecret.getBytes(StandardCharsets.UTF_8).length < 32)
+            throw new IllegalStateException("QR_SECRET debe contener al menos 32 bytes.");
+        this.qrSecret = qrSecret.getBytes(StandardCharsets.UTF_8);
+    }
 
     public record Qr(String contenido, Instant expiraEn) {}
     public record Registro(UUID id, String codigo, String alumno, String ciclo, String turno,
@@ -34,15 +41,13 @@ public class AsistenciaService {
             AND EXISTS (SELECT 1 FROM matriculas m WHERE m.estudiante_id=e.id AND m.estado='ACTIVA')
             """, (rs, n) -> rs.getObject("id", UUID.class), usuario);
         if (estudiantes.isEmpty()) throw new ConflictoDeDatosException("Necesitas una matrícula activa para generar tu QR.");
-        byte[] bytes = new byte[32];
-        random.nextBytes(bytes);
-        String token = "AC1:" + Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-        Instant expira = Instant.now().plusSeconds(300);
+        UUID estudiante = estudiantes.getFirst();
+        String token = tokenPermanente(estudiante);
         jdbc.update("""
-            INSERT INTO credenciales_qr_acceso(estudiante_id, token_hash, expira_en) VALUES (?, ?, ?)
-            ON CONFLICT (estudiante_id) DO UPDATE SET token_hash=EXCLUDED.token_hash, expira_en=EXCLUDED.expira_en
-            """, estudiantes.getFirst(), hash(token), Timestamp.from(expira));
-        return new Qr(token, expira);
+            INSERT INTO credenciales_qr_acceso(estudiante_id, token_hash, expira_en) VALUES (?, ?, NULL)
+            ON CONFLICT (estudiante_id) DO UPDATE SET token_hash=EXCLUDED.token_hash, expira_en=NULL
+            """, estudiante, hash(token));
+        return new Qr(token, null);
     }
 
     @Transactional
@@ -64,12 +69,11 @@ public class AsistenciaService {
             WHERE q.token_hash=? FOR UPDATE OF q, m, e, u, t, c
             """, (rs, n) -> new Acceso(rs.getObject("estudiante", UUID.class),
                 rs.getObject("matricula", UUID.class), rs.getObject("turno_id", UUID.class),
-                rs.getTimestamp("expira_en").toInstant(), rs.getBoolean("habilitado"),
+                rs.getTimestamp("expira_en") == null ? null : rs.getTimestamp("expira_en").toInstant(), rs.getBoolean("habilitado"),
                 rs.getObject("fecha_inicio", LocalDate.class), rs.getObject("fecha_fin", LocalDate.class)), hash(token));
         Instant ahora = Instant.now(); // after waiting for the lock
         if (accesos.isEmpty()) throw new ConflictoDeDatosException("QR inválido o matrícula inactiva. Pide al alumno generar un nuevo QR.");
         Acceso a = accesos.getFirst();
-        if (!ahora.isBefore(a.expira())) throw new ConflictoDeDatosException("El QR venció. Pide al alumno generar uno nuevo.");
         if (!a.habilitado()) throw new ConflictoDeDatosException("El alumno, su cuenta, ciclo y turno deben estar habilitados.");
         LocalDate fecha = ahora.atZone(LIMA).toLocalDate();
         if (fecha.isBefore(a.inicio()) || fecha.isAfter(a.fin())) throw new ConflictoDeDatosException("La fecha está fuera del periodo del ciclo.");
@@ -129,6 +133,16 @@ public class AsistenciaService {
                 rs.getString("ciclo"), rs.getString("turno"), rs.getObject("fecha", LocalDate.class),
                 rs.getTimestamp("entrada_en").toInstant(),
                 rs.getTimestamp("salida_en") == null ? null : rs.getTimestamp("salida_en").toInstant(), rs.getString("estado")), valor);
+    }
+    private String tokenPermanente(UUID estudiante) {
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(qrSecret, "HmacSHA256"));
+            return "AC1:" + Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(mac.doFinal(estudiante.toString().getBytes(StandardCharsets.UTF_8)));
+        } catch (java.security.GeneralSecurityException ex) {
+            throw new IllegalStateException("No se pudo generar la credencial QR.", ex);
+        }
     }
     static String hash(String token) {
         try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8))); }
