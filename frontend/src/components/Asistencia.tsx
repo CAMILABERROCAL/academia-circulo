@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import QRCode from 'qrcode'
 import type { IScannerControls } from '@zxing/browser'
 import { consultar, enviar } from '../lib/api'
@@ -33,7 +33,7 @@ export function AsistenciaAlumno() {
     catch(e) { setErrorJustificacion(mensaje(e)) }
   }, [])
   useEffect(() => { void cargarJustificaciones() }, [cargarJustificaciones])
-  async function enviarJustificacion(e: React.FormEvent<HTMLFormElement>) {
+  async function enviarJustificacion(e: FormEvent<HTMLFormElement>) {
     e.preventDefault(); setErrorJustificacion(''); setMensajeJustificacion('')
     if (!inasistenciaId || motivoJustificacion.trim().length < 5) {
       setErrorJustificacion('Selecciona una inasistencia y explica el motivo (mínimo 5 caracteres).'); return
