@@ -21,7 +21,7 @@ export function AsistenciaAlumno() {
   const [ocupado, setOcupado] = useState(false)
   const [error, setError] = useState('')
   const [registros, setRegistros] = useState<Registro[]>([])
-  type Inasistencia = { asistenciaId: string; fecha: string; motivo: string | null; estado: string | null; solicitadoEn: string | null; observacionRevision: string | null }
+  type Inasistencia = { asistenciaId: string; id: string | null; fecha: string; motivo: string | null; estado: string | null; solicitadoEn: string | null; observacionRevision: string | null; tieneArchivo: boolean }
   const [inasistencias, setInasistencias] = useState<Inasistencia[]>([])
   const [inasistenciaId, setInasistenciaId] = useState('')
   const [motivoJustificacion, setMotivoJustificacion] = useState('')
@@ -86,7 +86,7 @@ export function AsistenciaAlumno() {
       <button className="ps-boton-primario" type="submit" disabled={enviandoJustificacion || !inasistenciaId}>{enviandoJustificacion ? 'Enviando…' : 'Enviar solicitud'}</button>
     </form>
     <div className="as-tabla"><table><caption>Estado de mis solicitudes</caption><thead><tr><th>Fecha</th><th>Estado</th><th>Observación de secretaría</th><th>Archivo</th></tr></thead><tbody>
-      {inasistencias.filter(i => i.estado).map(i => <tr key={i.asistenciaId}><td>{i.fecha.split('-').reverse().join('/')}</td><td>{i.estado}</td><td>{i.observacionRevision || '—'}</td><td>{i.motivo ? <a href={`/api/estudiante/justificaciones/${i.asistenciaId}/archivo`}>Ver archivo</a> : '—'}</td></tr>)}
+      {inasistencias.filter(i => i.estado).map(i => <tr key={i.asistenciaId}><td>{i.fecha.split('-').reverse().join('/')}</td><td>{i.estado}</td><td>{i.observacionRevision || '—'}</td><td>{i.tieneArchivo && i.id ? <a href={`/api/estudiante/justificaciones/${i.id}/archivo`}>Descargar</a> : '—'}</td></tr>)}
       {!inasistencias.some(i => i.estado) && <tr><td colSpan={4}>No tienes solicitudes registradas.</td></tr>}
     </tbody></table></div>
   </section>
