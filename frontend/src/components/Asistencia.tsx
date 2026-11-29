@@ -56,6 +56,8 @@ export function PanelPortero({ sesion, ocupado, errorSesion, onSalir }: Props) {
   const [aviso, setAviso] = useState('')
   const [enviando, setEnviando] = useState(false)
   const [registros, setRegistros] = useState<Registro[]>([])
+  const [celular, setCelular] = useState('')
+  const [buscandoCelular, setBuscandoCelular] = useState(false)
   const actualizar = useCallback(async () => {
     try { setRegistros(await consultar<Registro[]>('/api/portero/asistencias')); setErrorLista('') }
     catch(e) { setErrorLista(mensaje(e)) }
@@ -97,6 +99,23 @@ export function PanelPortero({ sesion, ocupado, errorSesion, onSalir }: Props) {
         <div className="as-controles"><label>Movimiento <select disabled={camara || enviando} value={tipo} onChange={e => setTipo(e.target.value as 'ENTRADA' | 'SALIDA')}><option value="ENTRADA">Registrar entrada</option><option value="SALIDA">Registrar salida</option></select></label><button className="ps-boton-primario" disabled={enviando} onClick={() => { setError(''); setEnviando(false); if (!camara && (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia)) { setError('Para usar la cámara abre la página con HTTPS o en localhost.'); return }; setCamara(v => !v) }}>{camara ? 'Apagar cámara' : 'Encender cámara'}</button></div>
         <p className="as-modo">Modo actual: <strong>{tipo}</strong></p>{camara && <video ref={video} className="as-video" muted playsInline aria-label="Cámara para escanear QR" />}
         {enviando && <p role="status">Registrando…</p>}{error && <p className="ps-error" role="alert">{error}</p>}{aviso && <p className="as-exito" role="status">{aviso}</p>}
-      </section><section className="ps-tarjeta as-seccion"><h2>Alumnos registrados hoy</h2><p>Hora de Lima · Actualización cada 15 segundos.</p><button className="ps-boton-secundario" onClick={() => void actualizar()}>Actualizar tabla</button>{errorLista && <p className="ps-error" role="alert">{errorLista}</p>}<Tabla registros={registros} /></section>
+      </section>
+      <section className="ps-tarjeta as-seccion">
+        <h2>Registro manual por celular</h2>
+        <p>Si el alumno no puede mostrar su QR, ingresa su celular registrado en la academia.</p>
+        <form className="as-controles" onSubmit={async e => {
+          e.preventDefault(); setError(''); setAviso('');
+          const numero = celular.replace(/[\\s-]/g, '').replace(/^\\+51/, '');
+          if (!/^9[0-9]{8}$/.test(numero)) { setError('Ingresa un celular peruano válido de 9 dígitos.'); return }
+          setBuscandoCelular(true);
+          try { const r = await enviar<{mensaje:string;registro:Registro}>('/api/portero/marcaciones-por-celular',{celular,tipo}); setAviso(r.registro.alumno + ': ' + r.mensaje); setCelular(''); await actualizar() }
+          catch(e) { setError(mensaje(e)) } finally { setBuscandoCelular(false) }
+        }}>
+          <label>Celular del alumno <input type="tel" inputMode="numeric" autoComplete="off" placeholder="Ej. 987654321" value={celular} onChange={e=>setCelular(e.target.value)} maxLength={15}/></label>
+          <button className="ps-boton-primario" type="submit" disabled={buscandoCelular || enviando}>{buscandoCelular ? 'Registrando…' : 'Registrar ' + tipo.toLowerCase()}</button>
+        </form>
+        {error && <p className="ps-error" role="alert">{error}</p>}{aviso && <p className="as-exito" role="status">{aviso}</p>}
+      </section>
+      <section className="ps-tarjeta as-seccion"><h2>Alumnos registrados hoy</h2><p>Hora de Lima · Actualización cada 15 segundos.</p><button className="ps-boton-secundario" onClick={() => void actualizar()}>Actualizar tabla</button>{errorLista && <p className="ps-error" role="alert">{errorLista}</p>}<Tabla registros={registros} /></section>
     </main></div>
 }
