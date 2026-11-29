@@ -12,6 +12,7 @@ type Justificacion = {
   solicitadoEn: string
   observacionRevision: string | null
   version: number
+  tieneArchivo: boolean
 }
 
 function fecha(valor: string) {
@@ -58,12 +59,13 @@ export default function Justificaciones() {
     {aviso && <p className="as-exito" role="status">{aviso}</p>}
     {cargando ? <p role="status">Cargando solicitudes…</p> : items.length === 0 ? <p>No hay justificaciones registradas.</p> :
       <div className="ps-tabla-contenedor"><table className="ps-tabla">
-        <thead><tr><th>Fecha de clase</th><th>Alumno</th><th>Motivo</th><th>Estado</th><th>Revisión</th></tr></thead>
+        <thead><tr><th>Fecha de clase</th><th>Alumno</th><th>Motivo</th><th>Estado</th><th>Adjunto</th><th>Revisión</th></tr></thead>
         <tbody>{items.map(item => <tr key={item.id}>
           <td>{item.fecha.split('-').reverse().join('/')}</td>
           <td><strong>{item.alumno}</strong><small>{item.codigo}</small></td>
           <td>{item.motivo}<small>Solicitada: {fecha(item.solicitadoEn)}</small></td>
           <td>{item.estado}</td>
+          <td>{item.tieneArchivo ? <a href={`/api/secretaria/justificaciones/${item.id}/archivo`}>Descargar archivo</a> : '—'}</td>
           <td>{item.estado === 'PENDIENTE' ? <div style={{display:'grid',gap:8,minWidth:190}}>
             <textarea aria-label={`Observación para ${item.alumno}`} maxLength={500} placeholder="Observación (opcional)" value={observaciones[item.id] ?? ''} onChange={e=>setObservaciones(v=>({...v,[item.id]:e.target.value}))}/>
             <div style={{display:'flex',gap:6,flexWrap:'wrap'}}>
