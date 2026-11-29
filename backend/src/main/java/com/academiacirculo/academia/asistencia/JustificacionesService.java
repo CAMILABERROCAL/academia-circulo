@@ -60,3 +60,51 @@ public class JustificacionesService {
             throw new ConflictoDeDatosException("La solicitud ya fue revisada o cambió. Actualiza la lista.");
     }
 }
+
+
+    public record Inasistencia(UUID asistenciaId, LocalDate fecha, String motivo,
+            String estado, Instant solicitadoEn, String observacionRevision) {}
+
+    @Transactional(readOnly = true)
+    public List<Inasistencia> listarPropias(UUID usuario) {
+        return jdbc.query("""
+            SELECT a.id asistencia_id, s.fecha, j.motivo, j.estado,
+                   j.solicitado_en, j.observacion_revision
+            FROM asistencias a
+            JOIN sesiones_clase s ON s.id=a.sesion_clase_id
+            JOIN matriculas m ON m.id=a.matricula_id
+            JOIN estudiantes e ON e.id=m.estudiante_id
+            LEFT JOIN justificaciones_asistencia j ON j.asistencia_id=a.id
+            WHERE e.usuario_id=? AND a.estado='AUSENTE'
+            ORDER BY s.fecha DESC
+            LIMIT 200
+            """, (rs, n) -> new Inasistencia(
+                rs.getObject("asistencia_id", UUID.class),
+                rs.getObject("fecha", LocalDate.class), rs.getString("motivo"),
+                rs.getString("estado"),
+                rs.getTimestamp("solicitado_en") == null ? null : rs.getTimestamp("solicitado_en").toInstant(),
+                rs.getString("observacion_revision")), usuario);
+    }
+
+    @Transactional
+    public void solicitar(UUID asistenciaId, String motivo, UUID usuario) {
+        if (motivo == null || motivo.isBlank() || motivo.trim().length() > 1000)
+            throw new IllegalArgumentException("Explica el motivo en un máximo de 1000 caracteres.");
+        int propias = jdbc.queryForObject("""
+            SELECT COUNT(*) FROM asistencias a
+            JOIN matriculas m ON m.id=a.matricula_id
+            JOIN estudiantes e ON e.id=m.estudiante_id
+            WHERE a.id=? AND e.usuario_id=? AND a.estado='AUSENTE'
+            """, Integer.class, asistenciaId, usuario);
+        if (propias == 0)
+            throw new IllegalArgumentException("La inasistencia no existe, no te pertenece o no está registrada como ausente.");
+        try {
+            jdbc.update("""
+                INSERT INTO justificaciones_asistencia
+                    (asistencia_id, motivo, estado, solicitado_por_usuario_id, version)
+                VALUES (?, ?, 'PENDIENTE', ?, 0)
+                """, asistenciaId, motivo.trim(), usuario);
+        } catch (org.springframework.dao.DuplicateKeyException ex) {
+            throw new ConflictoDeDatosException("Ya existe una solicitud activa para esta inasistencia.");
+        }
+    }
