@@ -37,4 +37,23 @@ public class JustificacionesController {
             solicitud.estado(), solicitud.observacion(), solicitud.version()), usuario.getUsuarioId());
         return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
     }
+
+    public record SolicitudAlumno(@NotNull java.util.UUID asistenciaId,
+            @jakarta.validation.constraints.NotBlank @Size(max=1000) String motivo) {}
+
+    @GetMapping("/api/estudiante/justificaciones")
+    @PreAuthorize("hasAuthority('ROLE_ESTUDIANTE')")
+    public ResponseEntity<List<JustificacionesService.Inasistencia>> propias(
+            @AuthenticationPrincipal UsuarioPrincipal usuario) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+            .body(service.listarPropias(usuario.getUsuarioId()));
+    }
+
+    @PostMapping("/api/estudiante/justificaciones")
+    @PreAuthorize("hasAuthority('ROLE_ESTUDIANTE')")
+    public ResponseEntity<Void> solicitar(@Valid @RequestBody SolicitudAlumno solicitud,
+            @AuthenticationPrincipal UsuarioPrincipal usuario) {
+        service.solicitar(solicitud.asistenciaId(), solicitud.motivo(), usuario.getUsuarioId());
+        return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
+    }
 }
