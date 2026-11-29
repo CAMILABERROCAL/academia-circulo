@@ -60,11 +60,16 @@ public class AsistenciaService {
             JOIN matriculas m ON m.estudiante_id=e.id AND m.estado='ACTIVA'
             WHERE e.estado='ACTIVO' AND u.estado='ACTIVO'
               AND regexp_replace(regexp_replace(btrim(u.telefono), '^\\+51', ''), '[\\s-]', '', 'g')=?
-            ORDER BY m.fecha_inicio DESC NULLS LAST LIMIT 2
+            ORDER BY m.fecha_matricula DESC NULLS LAST LIMIT 2
             """, (rs,n) -> rs.getObject("id", UUID.class), normalizado);
         if (alumnos.isEmpty()) throw new ConflictoDeDatosException("No se encontró un alumno activo con ese celular y matrícula vigente.");
         if (alumnos.size() > 1) throw new ConflictoDeDatosException("El celular coincide con más de un alumno. Solicita apoyo de secretaría.");
-        return marcar(tokenPermanente(alumnos.getFirst()), tipo, responsable);
+        String token = tokenPermanente(alumnos.getFirst());
+        jdbc.update("""
+            INSERT INTO credenciales_qr_acceso(estudiante_id, token_hash, expira_en) VALUES (?, ?, NULL)
+            ON CONFLICT (estudiante_id) DO UPDATE SET token_hash=EXCLUDED.token_hash, expira_en=NULL
+            """, alumnos.getFirst(), hash(token));
+        return marcar(token, tipo, responsable);
     }
     @Transactional
     public Marcacion marcar(String token, String tipo, UUID responsable) {
