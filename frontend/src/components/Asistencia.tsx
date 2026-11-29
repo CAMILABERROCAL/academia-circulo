@@ -105,7 +105,7 @@ export function PanelPortero({ sesion, ocupado, errorSesion, onSalir }: Props) {
         <p>Si el alumno no puede mostrar su QR, ingresa su celular registrado en la academia.</p>
         <form className="as-controles" onSubmit={async e => {
           e.preventDefault(); setError(''); setAviso('');
-          const numero = celular.replace(/[\\s-]/g, '').replace(/^\\+51/, '');
+          const numero = celular.replace(/[\s-]/g, '').replace(/^\+51/, '');
           if (!/^9[0-9]{8}$/.test(numero)) { setError('Ingresa un celular peruano válido de 9 dígitos.'); return }
           setBuscandoCelular(true);
           try { const r = await enviar<{mensaje:string;registro:Registro}>('/api/portero/marcaciones-por-celular',{celular,tipo}); setAviso(r.registro.alumno + ': ' + r.mensaje); setCelular(''); await actualizar() }
