@@ -16,7 +16,7 @@ public class JustificacionesService {
 
     public record Justificacion(UUID id, UUID asistenciaId, String alumno, String codigo,
             LocalDate fecha, String motivo, String estado, Instant solicitadoEn,
-            String observacionRevision, long version) {}
+            String observacionRevision, long version, boolean tieneArchivo) {}
     public record Revision(String estado, String observacion, long version) {}
 
     @Transactional(readOnly = true)
@@ -24,7 +24,7 @@ public class JustificacionesService {
         return jdbc.query("""
             SELECT j.id, j.asistencia_id, u.nombres || ' ' || u.apellidos alumno,
                    e.codigo_estudiante codigo, s.fecha, j.motivo, j.estado,
-                   j.solicitado_en, j.observacion_revision, j.version
+                   j.solicitado_en, j.observacion_revision, j.version, (j.archivo_clave IS NOT NULL) tiene_archivo
             FROM justificaciones_asistencia j
             JOIN asistencias a ON a.id=j.asistencia_id
             JOIN sesiones_clase s ON s.id=a.sesion_clase_id
@@ -39,7 +39,7 @@ public class JustificacionesService {
                 rs.getString("alumno"), rs.getString("codigo"),
                 rs.getObject("fecha", LocalDate.class), rs.getString("motivo"),
                 rs.getString("estado"), rs.getTimestamp("solicitado_en").toInstant(),
-                rs.getString("observacion_revision"), rs.getLong("version")));
+                rs.getString("observacion_revision"), rs.getLong("version"), rs.getBoolean("tiene_archivo")));
     }
 
     @Transactional
