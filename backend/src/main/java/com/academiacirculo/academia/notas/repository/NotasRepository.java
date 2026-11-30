@@ -232,13 +232,10 @@ public class NotasRepository {
                 )
                 SELECT r.ciclo_id, c.nombre AS ciclo_nombre, r.semana,
                        r.nota, r.puesto, r.publicado_en
-                FROM matriculas m
-                JOIN ciclos c ON c.id = m.ciclo_id
-                JOIN ranking r ON r.ciclo_id = m.ciclo_id
-                WHERE m.estudiante_id = ?
-                  AND m.estado = 'ACTIVA'
-                  AND r.estudiante_id = m.estudiante_id
-                ORDER BY r.semana DESC
+                FROM ranking r
+                JOIN ciclos c ON c.id = r.ciclo_id
+                WHERE r.estudiante_id = ?
+                ORDER BY r.publicado_en DESC, r.semana DESC
                 LIMIT 1
                 """, rs -> rs.next()
                 ? Optional.of(new NotaPersonalFila(
