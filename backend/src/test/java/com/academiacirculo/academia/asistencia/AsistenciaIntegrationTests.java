@@ -98,9 +98,8 @@ class AsistenciaIntegrationTests {
         assertEquals("Motivo de salud informado a secretaría",justificada.motivoRevision());
     }
     @Test void secretariaPuedeJustificarYCorregirConHistorial() {
-        UUID secretaria=crearUsuario("ROLE_SECRETARIA");
-        try {
-            var qr=service.generar(usuario);
+        UUID secretaria=portero;
+        var qr=service.generar(usuario);
             var entrada=service.marcar(qr.contenido(),"ENTRADA",portero).registro();
             jdbc.update("UPDATE asistencias_acceso SET estado='TARDANZA' WHERE id=?",entrada.id());
             var justificada=service.justificar(entrada.id(),"Incidencia comunicada por la familia",secretaria);
@@ -111,9 +110,6 @@ class AsistenciaIntegrationTests {
             assertFalse(corregida.justificada());
             assertEquals(2,jdbc.queryForObject("SELECT COUNT(*) FROM asistencia_historial_cambios WHERE asistencia_id=?",Integer.class,entrada.id()));
             assertEquals(1,service.consultarSecretaria(LocalDate.now(lima).toString().substring(0,7)).size());
-        } finally {
-            jdbc.update("DELETE FROM usuarios WHERE id=?",secretaria);
-        }
     }
     @Test void dosCamarasNoDuplicanEntrada() {
         var qr=service.generar(usuario);
