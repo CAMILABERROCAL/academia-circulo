@@ -41,60 +41,50 @@ public class RegistroCicloRepository {
         int filas = jdbcTemplate.update(
                 """
                         INSERT INTO ciclos (
-                            id,
-                            codigo,
-                            nombre,
-                            fecha_inicio,
-                            fecha_fin,
-                            duracion_meses,
-                            estado
+                            id, codigo, nombre, tipo_ciclo,
+                            fecha_inicio, fecha_fin, duracion_meses, estado
                         )
-                        VALUES (?, ?, ?, ?, ?, ?, 'PLANIFICADO')
+                        VALUES (?, ?, ?, ?, ?, ?, ?, 'PLANIFICADO')
                         """,
                 cicloId,
                 codigo,
                 solicitud.nombre().strip(),
+                solicitud.tipoCiclo(),
                 Date.valueOf(solicitud.fechaInicio()),
                 Date.valueOf(solicitud.fechaFin()),
                 solicitud.duracionMeses());
 
         if (filas != 1) {
-            throw new IllegalStateException(
-                    "No se pudo crear el ciclo.");
+            throw new IllegalStateException("No se pudo crear el ciclo.");
         }
 
         return cicloId;
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
-    public void registrarAuditoria(UUID responsableId, UUID cicloId) {
+    public void registrarAuditoria(
+            UUID responsableId,
+            UUID cicloId,
+            String tipoCiclo) {
         int filas = jdbcTemplate.update(
                 """
                         INSERT INTO auditoria_eventos (
-                            usuario_id,
-                            modulo,
-                            accion,
-                            entidad_tipo,
-                            entidad_id,
-                            resultado,
-                            descripcion
+                            usuario_id, modulo, accion, entidad_tipo,
+                            entidad_id, resultado, descripcion, metadata
                         )
                         VALUES (
-                            ?,
-                            'CICLOS',
-                            'CREAR_CICLO',
-                            'CICLO',
-                            ?,
-                            'EXITOSO',
-                            'Creación de ciclo en estado PLANIFICADO.'
+                            ?, 'CICLOS', 'CREAR_CICLO', 'CICLO',
+                            ?, 'EXITOSO',
+                            'Creación de ciclo en estado PLANIFICADO.',
+                            jsonb_build_object('tipoCiclo', ?)
                         )
                         """,
                 responsableId,
-                cicloId.toString());
+                cicloId.toString(),
+                tipoCiclo);
 
         if (filas != 1) {
-            throw new IllegalStateException(
-                    "No se pudo registrar la auditoría del ciclo.");
+            throw new IllegalStateException("No se pudo registrar la auditoría del ciclo.");
         }
     }
 }

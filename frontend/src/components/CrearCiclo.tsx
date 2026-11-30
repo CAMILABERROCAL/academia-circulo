@@ -7,6 +7,7 @@ type CicloCreado = {
   cicloId: string
   codigo: string
   nombre: string
+  tipoCiclo: 'ANUAL' | 'SEMESTRAL' | 'ESCOLAR'
 }
 
 type Props = {
@@ -36,9 +37,7 @@ export default function CrearCiclo({ onCerrar, onCreado }: Props) {
       !resultadoIncierto &&
       modificado.current &&
       !window.confirm('¿Quieres descartar los datos del ciclo?')
-    ) {
-      return
-    }
+    ) return
 
     onCerrar()
   }
@@ -53,6 +52,7 @@ export default function CrearCiclo({ onCerrar, onCreado }: Props) {
     const solicitud = {
       codigo: texto('codigo').toUpperCase(),
       nombre: texto('nombre'),
+      tipoCiclo: texto('tipoCiclo'),
       fechaInicio: texto('fechaInicio'),
       fechaFin: texto('fechaFin'),
       duracionMeses: Number(texto('duracionMeses')),
@@ -64,22 +64,22 @@ export default function CrearCiclo({ onCerrar, onCreado }: Props) {
       setError('El código admite letras, números, guion y guion bajo.')
       return
     }
-
     if (!solicitud.nombre || solicitud.nombre.length > 120) {
       setError('Ingresa un nombre de hasta 120 caracteres.')
       return
     }
-
+    if (!['ANUAL', 'SEMESTRAL', 'ESCOLAR'].includes(solicitud.tipoCiclo)) {
+      setError('Selecciona el tipo de ciclo.')
+      return
+    }
     if (!solicitud.fechaInicio || !solicitud.fechaFin) {
       setError('Completa ambas fechas.')
       return
     }
-
     if (solicitud.fechaFin < solicitud.fechaInicio) {
       setError('La fecha de fin no puede ser anterior al inicio.')
       return
     }
-
     if (
       !Number.isInteger(solicitud.duracionMeses) ||
       solicitud.duracionMeses < 1 ||
@@ -92,16 +92,14 @@ export default function CrearCiclo({ onCerrar, onCreado }: Props) {
     enviando.current = true
     setGuardando(true)
 
-    let creado: CicloCreado
-
     try {
-      creado = await enviar<CicloCreado>('/api/secretaria/ciclos', solicitud)
+      const creado = await enviar<CicloCreado>('/api/secretaria/ciclos', solicitud)
+      modificado.current = false
+      onCreado(creado)
     } catch (fallo) {
       if (fallo instanceof TypeError) {
         setResultadoIncierto(true)
-        setError(
-          'No se pudo confirmar el resultado. Cierra esta ventana y revisa el listado antes de intentar crear el ciclo otra vez.',
-        )
+        setError('No se pudo confirmar el resultado. Cierra esta ventana y revisa el listado antes de intentar crear el ciclo otra vez.')
       } else {
         setError(
           fallo instanceof ErrorApi && fallo.estado === 401
@@ -111,14 +109,10 @@ export default function CrearCiclo({ onCerrar, onCreado }: Props) {
               : 'No se pudo crear el ciclo.',
         )
       }
-      return
     } finally {
       enviando.current = false
       setGuardando(false)
     }
-
-    modificado.current = false
-    onCreado(creado)
   }
 
   return (
@@ -136,110 +130,56 @@ export default function CrearCiclo({ onCerrar, onCreado }: Props) {
           <p className="fe-antetitulo">ADMINISTRACIÓN</p>
           <h2 id="cc-titulo">Crear ciclo</h2>
         </div>
-        <button
-          type="button"
-          className="fe-cerrar"
-          aria-label="Cerrar creación de ciclo"
-          disabled={guardando}
-          onClick={cerrar}
-          autoFocus
-        >
-          ×
-        </button>
+        <button type="button" className="fe-cerrar" aria-label="Cerrar creación de ciclo"
+          disabled={guardando} onClick={cerrar} autoFocus>×</button>
       </header>
 
       <div className="fe-contenido">
-        <p className="fe-ayuda">
-          Todos los campos son obligatorios. El ciclo se creará en estado
-          Planificado.
-        </p>
+        <p className="fe-ayuda">Todos los campos son obligatorios. El ciclo se creará en estado Planificado.</p>
+        {error && <p className="ps-error" role="alert">{error}</p>}
 
-        {error && (
-          <p className="ps-error" role="alert">{error}</p>
-        )}
-
-        <form
-          id="crear-ciclo"
-          onSubmit={guardar}
-          onChange={() => { modificado.current = true }}
-          aria-busy={guardando}
-        >
-          <fieldset
-            className="fe-formulario"
-            disabled={guardando || resultadoIncierto}
-          >
+        <form id="crear-ciclo" onSubmit={guardar}
+          onChange={() => { modificado.current = true }} aria-busy={guardando}>
+          <fieldset className="fe-formulario" disabled={guardando || resultadoIncierto}>
             <div>
               <label htmlFor="cc-codigo">Código</label>
-              <input
-                id="cc-codigo"
-                name="codigo"
-                required
-                maxLength={30}
-                placeholder="Ej. PRUEBA-CICLO-002"
-              />
+              <input id="cc-codigo" name="codigo" required maxLength={30} placeholder="Ej. ANUAL-2027" />
             </div>
-
             <div>
               <label htmlFor="cc-nombre">Nombre</label>
-              <input
-                id="cc-nombre"
-                name="nombre"
-                required
-                maxLength={120}
-              />
+              <input id="cc-nombre" name="nombre" required maxLength={120} />
             </div>
-
+            <div>
+              <label htmlFor="cc-tipo">Tipo de ciclo</label>
+              <select id="cc-tipo" name="tipoCiclo" required defaultValue="">
+                <option value="" disabled>Selecciona el tipo</option>
+                <option value="ANUAL">Ciclo anual</option>
+                <option value="SEMESTRAL">Ciclo semestral</option>
+                <option value="ESCOLAR">Turno escolar</option>
+              </select>
+            </div>
             <div>
               <label htmlFor="cc-inicio">Fecha de inicio</label>
-              <input
-                id="cc-inicio"
-                name="fechaInicio"
-                type="date"
-                required
-              />
+              <input id="cc-inicio" name="fechaInicio" type="date" required />
             </div>
-
             <div>
               <label htmlFor="cc-fin">Fecha de fin</label>
-              <input
-                id="cc-fin"
-                name="fechaFin"
-                type="date"
-                required
-              />
+              <input id="cc-fin" name="fechaFin" type="date" required />
             </div>
-
             <div>
               <label htmlFor="cc-duracion">Duración en meses</label>
-              <input
-                id="cc-duracion"
-                name="duracionMeses"
-                type="number"
-                min={1}
-                max={24}
-                step={1}
-                required
-              />
+              <input id="cc-duracion" name="duracionMeses" type="number" min={1} max={24} step={1} required />
             </div>
           </fieldset>
         </form>
       </div>
 
       <footer className="fe-pie">
-        <button
-          type="button"
-          className="ps-boton-secundario"
-          disabled={guardando}
-          onClick={cerrar}
-        >
+        <button type="button" className="ps-boton-secundario" disabled={guardando} onClick={cerrar}>
           {resultadoIncierto ? 'Cerrar y consultar listado' : 'Cancelar'}
         </button>
-        <button
-          type="submit"
-          form="crear-ciclo"
-          className="ps-boton-primario"
-          disabled={guardando || resultadoIncierto}
-        >
+        <button type="submit" form="crear-ciclo" className="ps-boton-primario"
+          disabled={guardando || resultadoIncierto}>
           {guardando ? 'Creando…' : 'Crear ciclo'}
         </button>
       </footer>

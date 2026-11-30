@@ -25,37 +25,28 @@ public class RegistroCicloService {
 
     private final RegistroCicloRepository registroRepository;
 
-    public RegistroCicloService(
-            RegistroCicloRepository registroRepository) {
-
+    public RegistroCicloService(RegistroCicloRepository registroRepository) {
         this.registroRepository = registroRepository;
     }
 
     @Transactional
     @PreAuthorize("hasAuthority('ROLE_SECRETARIA')")
-    public CicloResponse crear(
-            @NotNull @Valid CrearCicloRequest solicitud) {
-
+    public CicloResponse crear(@NotNull @Valid CrearCicloRequest solicitud) {
         UUID responsableId = obtenerResponsableId();
-
-        String codigo = solicitud.codigo()
-                .toUpperCase(Locale.ROOT);
+        String codigo = solicitud.codigo().toUpperCase(Locale.ROOT);
 
         if (registroRepository.existeCodigo(codigo)) {
-            throw new ConflictoDeDatosException(
-                    "El código del ciclo ya está registrado.");
+            throw new ConflictoDeDatosException("El código del ciclo ya está registrado.");
         }
 
         UUID cicloId = registroRepository.crear(codigo, solicitud);
-
-        registroRepository.registrarAuditoria(
-                responsableId,
-                cicloId);
+        registroRepository.registrarAuditoria(responsableId, cicloId, solicitud.tipoCiclo());
 
         return new CicloResponse(
                 cicloId,
                 codigo,
                 solicitud.nombre().strip(),
+                solicitud.tipoCiclo(),
                 solicitud.fechaInicio(),
                 solicitud.fechaFin(),
                 solicitud.duracionMeses(),
@@ -63,15 +54,12 @@ public class RegistroCicloService {
     }
 
     private UUID obtenerResponsableId() {
-        var autenticacion = SecurityContextHolder.getContext()
-                .getAuthentication();
+        var autenticacion = SecurityContextHolder.getContext().getAuthentication();
 
         if (autenticacion == null
                 || !autenticacion.isAuthenticated()
                 || !(autenticacion.getPrincipal() instanceof UsuarioPrincipal principal)) {
-
-            throw new AccessDeniedException(
-                    "No se pudo identificar al responsable.");
+            throw new AccessDeniedException("No se pudo identificar al responsable.");
         }
 
         return principal.getUsuarioId();

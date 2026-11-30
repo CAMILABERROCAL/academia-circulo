@@ -139,3 +139,13 @@ La base original tiene autenticación, ficha de alumno, vínculos de apoderados,
 - Administrador dispone de historial de publicaciones y consulta del ranking completo por ciclo/semana desde su panel.
 - Estado de validación: código y migración añadidos a la rama; todavía no se han ejecutado pruebas backend, migraciones en PostgreSQL, build ni lint para este bloque. No se debe considerar listo para producción.
 - Pendiente: pruebas de integración y concurrencia, validar el flujo completo con PostgreSQL e integrar el ranking al dashboard. La descarga Excel está implementada: secretaría recibe notas sin puestos y administrador recibe el ranking completo. La numeración de semana se registra como semana del ciclo; no se ha definido una fecha de examen semanal en el alcance.
+
+
+## Séptimo bloque: clasificación del ciclo académico y base de horarios (30/11/2026)
+
+- V34 agrega `tipo_ciclo` con valores ANUAL, SEMESTRAL y ESCOLAR. Los ciclos históricos quedan NULL, sin asignarles una modalidad por suposición; secretaría podrá identificarlos antes de precargar horarios.
+- La creación de nuevos ciclos exige seleccionar su tipo. El listado administrativo muestra el tipo y señala los ciclos históricos pendientes de clasificación.
+- Se conserva la separación entre los horarios de acceso/turno (entrada y salida para asistencia) y el futuro detalle de asignaturas por bloque.
+- La distribución semanal de asignaturas se tomará de las imágenes aprobadas por el usuario: ciclos anual y semestral con mañana 08:00–13:00, receso 13:00–16:00 y tarde 16:00–20:00; escolar solo 16:00–20:00; viernes 18:00–20:00 examen general semanal.
+- Aulas y docentes permanecen sin asignar porque no se proporcionó esa distribución.
+- Validación pendiente: ejecutar migración V34, pruebas backend, build y lint. Este bloque no está validado ni listo para producción.
