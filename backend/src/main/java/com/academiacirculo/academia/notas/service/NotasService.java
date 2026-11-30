@@ -148,7 +148,7 @@ public class NotasService {
         return new PublicacionResponse(
                 publicacion.id(),
                 publicacion.cicloId(),
-                null,
+                repository.buscarNombreCiclo(publicacion.cicloId()),
                 publicacion.semana(),
                 publicacion.estado(),
                 publicacion.publicadoEn(),
