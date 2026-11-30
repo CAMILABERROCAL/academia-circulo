@@ -139,7 +139,7 @@ public class NotasService {
                 resumen.id(), resumen.cicloId(), resumen.cicloNombre(),
                 resumen.semana(), "PUBLICADA", resumen.publicadoEn(),
                 repository.listarNotas(resumen.id()).stream()
-                        .map(this::mapearAlumno)
+                        .map(alumno -> mapearAlumno(alumno, true))
                         .toList());
     }
 
@@ -152,14 +152,14 @@ public class NotasService {
                 publicacion.semana(),
                 publicacion.estado(),
                 publicacion.publicadoEn(),
-                alumnos.stream().map(this::mapearAlumno).toList());
+                alumnos.stream().map(alumno -> mapearAlumno(alumno, false)).toList());
     }
 
-    private AlumnoNota mapearAlumno(AlumnoFila alumno) {
+    private AlumnoNota mapearAlumno(AlumnoFila alumno, boolean incluirPuesto) {
         return new AlumnoNota(
                 alumno.estudianteId(), alumno.codigoEstudiante(),
                 alumno.nombres(), alumno.apellidos(),
-                alumno.nota(), alumno.puesto());
+                alumno.nota(), incluirPuesto ? alumno.puesto() : null);
     }
 
     private NotaPersonalResponse mapearNotaPersonal(NotaPersonalFila nota) {
