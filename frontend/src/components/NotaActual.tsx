@@ -44,7 +44,7 @@ export default function NotaActual({ ruta }: Props) {
           <p>{dato.cicloNombre} · Semana {dato.semana}</p>
           <dl className="fe-datos">
             <div><dt>Nota general</dt><dd>{dato.nota} / 2000</dd></div>
-            <div><dt>Tu puesto</dt><dd>{dato.puesto}</dd></div>
+            <div><dt>Puesto del alumno</dt><dd>{dato.puesto}</dd></div>
           </dl>
           <p>Se muestra únicamente el resultado de este alumno.</p>
         </>}
