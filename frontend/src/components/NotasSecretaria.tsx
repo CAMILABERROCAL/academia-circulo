@@ -223,6 +223,7 @@ export default function NotasSecretaria() {
                   </table>
                 </div>}
               <p>Una nota de <strong>0</strong> es válida y significa que el alumno no rindió. Una celda vacía es una nota pendiente.</p>
+              <p><a href={`/api/secretaria/notas/${encodeURIComponent(cicloId)}/${Number(semana)}/excel`}>Descargar Excel de notas (sin puestos)</a></p>
               {publicacion.estado === 'BORRADOR' && (
                 <div className="ps-paginacion">
                   <button type="button" className="ps-boton-secundario" disabled={guardando || publicacion.alumnos.length === 0} onClick={() => void guardar()}>{guardando ? 'Guardando…' : 'Guardar borrador'}</button>
