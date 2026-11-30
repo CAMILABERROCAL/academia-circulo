@@ -107,8 +107,7 @@ public class NotasService {
             throw new IllegalStateException(
                     "La publicación cambió mientras se procesaba. Actualiza la pantalla.");
         }
-        return construirRespuesta(new PublicacionFila(
-                publicacion.id(), cicloId, semana, "PUBLICADA", null));
+        return construirRespuesta(bloquear(cicloId, semana));
     }
 
     @Transactional(readOnly = true)
@@ -206,7 +205,7 @@ public class NotasService {
 
     public record AlumnoNota(
             UUID estudianteId, String codigoEstudiante, String nombres,
-            String apellidos, Integer nota, Integer puesto) {}
+            String apellidos, Integer nota, Long puesto) {}
 
     public record NotaPersonalResponse(
             boolean disponible, UUID cicloId, String cicloNombre,
