@@ -41,10 +41,10 @@ public class NotasExcelService {
 
             var alumnos = publicacion.alumnos().stream();
             if (incluirRanking) {
-                alumnos = alumnos.sorted(
-                        Comparator.comparing(
-                                AlumnoNota::puesto,
-                                Comparator.nullsLast(Comparator.naturalOrder())));
+                alumnos = alumnos.sorted(Comparator.comparingLong(
+                        alumno -> alumno.puesto() == null
+                                ? Long.MAX_VALUE
+                                : alumno.puesto()));
             }
 
             int fila = 4;
