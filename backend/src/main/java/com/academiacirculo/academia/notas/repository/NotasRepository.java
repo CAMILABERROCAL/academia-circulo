@@ -25,6 +25,13 @@ public class NotasRepository {
         return Boolean.TRUE.equals(existe);
     }
 
+    public String buscarNombreCiclo(UUID cicloId) {
+        return jdbcTemplate.queryForObject(
+                "SELECT nombre FROM ciclos WHERE id = ?",
+                String.class,
+                cicloId);
+    }
+
     public void crearBorradorSiNoExiste(UUID cicloId, int semana, UUID usuarioId) {
         jdbcTemplate.update("""
                 INSERT INTO publicaciones_notas (ciclo_id, semana, creado_por)
