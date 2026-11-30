@@ -64,7 +64,7 @@ public class AsistenciaService {
             JOIN ciclos c ON c.id=m.ciclo_id
             JOIN turnos_ciclo t ON t.id=m.turno_id
             WHERE e.estado='ACTIVO' AND u.estado='ACTIVO'
-              AND regexp_replace(btrim(u.telefono), '^\\\\+51', '')=?
+              AND RIGHT(regexp_replace(COALESCE(u.telefono, ''), '[^0-9]', '', 'g'), 9)=?
             ORDER BY m.creado_en DESC
             LIMIT 1
             """, (rs,n) -> new AlumnoPortero(rs.getObject("estudiante_id", UUID.class),
