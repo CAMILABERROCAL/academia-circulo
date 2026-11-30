@@ -126,3 +126,16 @@ La base original tiene autenticación, ficha de alumno, vínculos de apoderados,
 - Tolerancia de tardanza ajustada a 15 minutos. QR aún temporal: pendiente conversión a credencial fija, descarga, búsqueda manual, faltas automáticas, justificaciones y reportes de asistencia.
 - Validación: 36 pruebas backend aprobadas con Java 25/PostgreSQL 17.6, incluyendo concurrencia de cobro, becas, anulaciones, conservación al cambiar matrícula, lectura real de PDF/Excel, permisos, saldo vinculado y desbloqueo después de pago. Frontend build/lint; interfaz revisada con API simulada, no evidencia de producción.
 - Pendientes principales: asistencia definitiva, horarios precargados, notas/ranking/publicación semanal y sus exportaciones, despliegue gratuito, cámara física y pruebas integradas finales. No está publicado ni instalado automáticamente en la laptop.
+
+
+## Sexto bloque: notas semanales y ranking (implementación inicial en rama)
+
+- V33 agrega publicaciones semanales por ciclo y notas generales por alumno; no modifica migraciones anteriores.
+- Secretaría dispone de captura por ciclo/semana en borrador. El valor vacío representa pendiente; 0 es una nota válida y explícita.
+- La publicación valida que todos los alumnos con matrícula activa en ese ciclo tengan una nota. Si no rindieron, secretaría registra 0. La operación es transaccional y la publicación pasa a estado definitivo, sin endpoint de edición posterior.
+- Los cambios de matrícula se bloquean durante el guardado/publicación para mantener consistente el conjunto de alumnos considerado.
+- El ranking se calcula sobre las notas publicadas con función RANK; los empates comparten puesto y la siguiente posición conserva el salto correspondiente.
+- Alumno y apoderado consultan únicamente la última nota y el puesto propios. La consulta de apoderado valida el vínculo del alumno. Secretaría no recibe posiciones en la consulta de borrador.
+- Administrador dispone de historial de publicaciones y consulta del ranking completo por ciclo/semana desde su panel.
+- Estado de validación: código y migración añadidos a la rama; todavía no se han ejecutado pruebas backend, migraciones en PostgreSQL, build ni lint para este bloque. No se debe considerar listo para producción.
+- Pendiente: pruebas de integración y concurrencia, validar el flujo completo con PostgreSQL, exportación Excel de notas (secretaría sin puestos y administrador con ranking) e integración del ranking al dashboard. La numeración de semana se registra como semana del ciclo; no se ha definido una fecha de examen semanal en el alcance.
