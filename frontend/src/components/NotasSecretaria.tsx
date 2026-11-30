@@ -49,8 +49,9 @@ export default function NotasSecretaria() {
     consultar<Ciclo[]>('/api/secretaria/ciclos?pagina=0&tamanio=100', abort.signal)
       .then(datos => {
         if (abort.signal.aborted) return
-        setCiclos(datos.filter(c => c.estado !== 'CANCELADO'))
-        if (datos.length > 0) setCicloId(datos[0].cicloId)
+        const disponibles = datos.filter(c => c.estado !== 'CANCELADO')
+        setCiclos(disponibles)
+        if (disponibles.length > 0) setCicloId(disponibles[0].cicloId)
       })
       .catch(fallo => {
         if (!abort.signal.aborted) setError(mensajeError(fallo))
