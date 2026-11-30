@@ -6,13 +6,14 @@ import type { Sesion } from '../lib/api'
 import './Asistencia.css'
 import './PanelSecretaria.css'
 
-type Registro = { id: string; codigo: string; alumno: string; turno: string; fecha: string; entradaEn: string; salidaEn: string | null; estado: string }
+type Registro = { id: string; codigo: string; alumno: string; turno: string; fecha: string; entradaEn: string; salidaEn: string | null; estado: string; metodoEntrada?: string; metodoSalida?: string }
+type AlumnoManual = { estudianteId: string; codigo: string; alumno: string; ciclo: string; turno: string }
 type Qr = { contenido: string; expiraEn: string | null }
 const mensaje = (e: unknown) => e instanceof Error ? e.message : 'No se pudo completar la operación.'
 const hora = (v: string | null) => v ? new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(new Date(v)) : '—'
 function Tabla({ registros }: { registros: Registro[] }) {
   return <div className="as-tabla"><table><caption>Últimos registros · Hora de Lima · Máximo 500</caption><thead><tr><th>Fecha</th><th>Alumno</th><th>Turno</th><th>Entrada</th><th>Salida</th><th>Estado</th></tr></thead><tbody>
-    {registros.map(r => <tr key={r.id}><td>{r.fecha.split('-').reverse().join('/')}</td><td><strong>{r.alumno}</strong><small>{r.codigo}</small></td><td>{r.turno}</td><td>{hora(r.entradaEn)}</td><td>{hora(r.salidaEn)}</td><td>{r.estado === 'TARDANZA' ? 'Tardanza' : 'Puntual'}</td></tr>)}
+    {registros.map(r => <tr key={r.id}><td>{r.fecha.split('-').reverse().join('/')}</td><td><strong>{r.alumno}</strong><small>{r.codigo}</small></td><td>{r.turno}</td><td>{hora(r.entradaEn)}{r.metodoEntrada === 'MANUAL' && <small>Registro manual</small>}</td><td>{hora(r.salidaEn)}{r.metodoSalida === 'MANUAL' && <small>Registro manual</small>}</td><td>{r.estado === 'TARDANZA' ? 'Tardanza' : 'Puntual'}</td></tr>)}
     {!registros.length && <tr><td colSpan={6}>Todavía no hay registros.</td></tr>}</tbody></table></div>
 }
 export function AsistenciaAlumno() {
@@ -64,10 +65,34 @@ export function PanelPortero({ sesion, ocupado, errorSesion, onSalir }: Props) {
   const [aviso, setAviso] = useState('')
   const [enviando, setEnviando] = useState(false)
   const [registros, setRegistros] = useState<Registro[]>([])
+  const [celularManual, setCelularManual] = useState('')
+  const [alumnoManual, setAlumnoManual] = useState<AlumnoManual | null>(null)
+  const [buscandoManual, setBuscandoManual] = useState(false)
+  const [confirmandoManual, setConfirmandoManual] = useState(false)
+  const [errorManual, setErrorManual] = useState('')
   const actualizar = useCallback(async () => {
     try { setRegistros(await consultar<Registro[]>('/api/portero/asistencias')); setErrorLista('') }
     catch(e) { setErrorLista(mensaje(e)) }
   }, [])
+  async function buscarManual() {
+    setBuscandoManual(true); setErrorManual(''); setAlumnoManual(null)
+    try {
+      const encontrado = await consultar<AlumnoManual>(`/api/portero/buscar-alumno?celular=${encodeURIComponent(celularManual.trim())}`)
+      setAlumnoManual(encontrado)
+    } catch (e) { setErrorManual(mensaje(e)) }
+    finally { setBuscandoManual(false) }
+  }
+  async function confirmarManual() {
+    if (!alumnoManual) return
+    setConfirmandoManual(true); setErrorManual(''); setAviso('')
+    try {
+      const respuesta = await enviar<{ mensaje: string; registro: Registro }>('/api/portero/marcaciones-manuales', { estudianteId: alumnoManual.estudianteId, tipo })
+      setAviso(`${respuesta.registro.alumno}: ${respuesta.mensaje} (registro manual)`)
+      setAlumnoManual(null); setCelularManual('')
+      await actualizar()
+    } catch (e) { setErrorManual(mensaje(e)) }
+    finally { setConfirmandoManual(false) }
+  }
   useEffect(() => { const inicial = window.setTimeout(() => void actualizar(), 0); const t = window.setInterval(() => void actualizar(), 15000); return () => { clearTimeout(inicial); clearInterval(t) } }, [actualizar])
   useEffect(() => {
     if (!camara) return
@@ -105,6 +130,11 @@ export function PanelPortero({ sesion, ocupado, errorSesion, onSalir }: Props) {
         <div className="as-controles"><label>Movimiento <select disabled={camara || enviando} value={tipo} onChange={e => setTipo(e.target.value as 'ENTRADA' | 'SALIDA')}><option value="ENTRADA">Registrar entrada</option><option value="SALIDA">Registrar salida</option></select></label><button className="ps-boton-primario" disabled={enviando} onClick={() => { setError(''); setEnviando(false); if (!camara && (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia)) { setError('Para usar la cámara abre la página con HTTPS o en localhost.'); return }; setCamara(v => !v) }}>{camara ? 'Apagar cámara' : 'Encender cámara'}</button></div>
         <p className="as-modo">Modo actual: <strong>{tipo}</strong></p>{camara && <video ref={video} className="as-video" muted playsInline aria-label="Cámara para escanear QR" />}
         {enviando && <p role="status">Registrando…</p>}{error && <p className="ps-error" role="alert">{error}</p>}{aviso && <p className="as-exito" role="status">{aviso}</p>}
-      </section><section className="ps-tarjeta as-seccion"><h2>Alumnos registrados hoy</h2><p>Hora de Lima · Actualización cada 15 segundos.</p><button className="ps-boton-secundario" onClick={() => void actualizar()}>Actualizar tabla</button>{errorLista && <p className="ps-error" role="alert">{errorLista}</p>}<Tabla registros={registros} /></section>
+      </section>      <section className="ps-tarjeta as-seccion"><h2>Búsqueda manual por celular</h2><p>Si el alumno no puede mostrar su QR, búscalo por su celular y confirma sus datos antes de registrar.</p>
+        <div className="as-controles"><label htmlFor="as-celular-manual">Celular del alumno<input id="as-celular-manual" type="tel" inputMode="numeric" autoComplete="off" placeholder="9 dígitos o +51" maxLength={12} pattern="(?:\\+51)?9[0-9]{8}" value={celularManual} onChange={e => { setCelularManual(e.target.value); setAlumnoManual(null); setErrorManual('') }} /></label><button className="ps-boton-secundario" disabled={buscandoManual || confirmandoManual || !celularManual.trim()} onClick={() => void buscarManual()}>{buscandoManual ? 'Buscando…' : 'Buscar alumno'}</button></div>
+        {alumnoManual && <div className="as-alumno-encontrado"><strong>{alumnoManual.alumno}</strong><span>Código: {alumnoManual.codigo}</span><span>Ciclo: {alumnoManual.ciclo} · Turno: {alumnoManual.turno}</span><p>Movimiento seleccionado: <strong>{tipo}</strong></p><button className="ps-boton-primario" disabled={confirmandoManual || enviando} onClick={() => void confirmarManual()}>{confirmandoManual ? 'Registrando…' : `Confirmar ${tipo === 'ENTRADA' ? 'entrada' : 'salida'} manual`}</button></div>}
+        {errorManual && <p className="ps-error" role="alert">{errorManual}</p>}
+      </section>
+      <section className="ps-tarjeta as-seccion"><h2>Alumnos registrados hoy</h2><p>Hora de Lima · Actualización cada 15 segundos.</p><button className="ps-boton-secundario" onClick={() => void actualizar()}>Actualizar tabla</button>{errorLista && <p className="ps-error" role="alert">{errorLista}</p>}<Tabla registros={registros} /></section>
     </main></div>
 }

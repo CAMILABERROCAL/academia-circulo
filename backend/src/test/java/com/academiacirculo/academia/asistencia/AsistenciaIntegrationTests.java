@@ -72,6 +72,15 @@ class AsistenciaIntegrationTests {
         assertEquals(salida.registro().salidaEn(),service.marcar(qr.contenido(),"SALIDA",portero).registro().salidaEn());
         assertEquals(1, service.propias(usuario).size());
     }
+    @Test void busquedaManualYMarcacionQuedanIdentificadas() {
+        jdbc.update("UPDATE usuarios SET telefono=? WHERE id=?", "987654321", usuario);
+        var alumno = service.buscarPorCelular("+51987654321");
+        assertEquals(estudiante, alumno.estudianteId());
+        var marcado = service.marcarManual(alumno.estudianteId(), "ENTRADA", portero);
+        assertEquals("MANUAL", marcado.registro().metodoEntrada());
+        assertNull(marcado.registro().metodoSalida());
+        assertEquals("MANUAL", jdbc.queryForObject("SELECT metodo_entrada FROM asistencias_acceso WHERE matricula_id=?", String.class, matricula));
+    }
     @Test void dosCamarasNoDuplicanEntrada() {
         var qr=service.generar(usuario);
         var uno=CompletableFuture.supplyAsync(()->service.marcar(qr.contenido(),"ENTRADA",portero));

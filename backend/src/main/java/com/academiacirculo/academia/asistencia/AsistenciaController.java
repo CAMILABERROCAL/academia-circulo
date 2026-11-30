@@ -17,6 +17,8 @@ public class AsistenciaController {
     public AsistenciaController(AsistenciaService service) { this.service = service; }
     public record Solicitud(@NotBlank @Pattern(regexp="AC1:[A-Za-z0-9_-]{43}|AC2:[0-9a-fA-F-]{36}", message="QR no válido.") String token,
             @NotBlank @Pattern(regexp="ENTRADA|SALIDA") String tipo) {}
+    public record SolicitudManual(@jakarta.validation.constraints.NotNull java.util.UUID estudianteId,
+            @NotBlank @Pattern(regexp="ENTRADA|SALIDA") String tipo) {}
 
     @PostMapping("/api/estudiante/mi-qr")
     @PreAuthorize("hasAuthority('ROLE_ESTUDIANTE')")
@@ -30,6 +32,21 @@ public class AsistenciaController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
             .body(service.marcar(solicitud.token(), solicitud.tipo(), usuario.getUsuarioId()));
     }
+    @GetMapping("/api/portero/buscar-alumno")
+    @PreAuthorize("hasAuthority('ROLE_PORTERO')")
+    public ResponseEntity<AsistenciaService.AlumnoPortero> buscar(
+            @RequestParam String celular) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.buscarPorCelular(celular));
+    }
+
+    @PostMapping("/api/portero/marcaciones-manuales")
+    @PreAuthorize("hasAuthority('ROLE_PORTERO')")
+    public ResponseEntity<AsistenciaService.Marcacion> marcarManual(@Valid @RequestBody SolicitudManual solicitud,
+            @AuthenticationPrincipal UsuarioPrincipal usuario) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+            .body(service.marcarManual(solicitud.estudianteId(), solicitud.tipo(), usuario.getUsuarioId()));
+    }
+
     @GetMapping("/api/portero/asistencias")
     @PreAuthorize("hasAuthority('ROLE_PORTERO')")
     public ResponseEntity<List<AsistenciaService.Registro>> hoy() {
