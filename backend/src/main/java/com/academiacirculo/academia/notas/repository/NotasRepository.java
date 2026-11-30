@@ -74,42 +74,41 @@ public class NotasRepository {
 
     public List<AlumnoFila> listarNotas(UUID publicacionId) {
         return jdbcTemplate.query("""
-                SELECT a.matricula_id,
-                       a.estudiante_id,
-                       a.codigo_estudiante,
-                       a.nombres,
-                       a.apellidos,
+                SELECT COALESCE(n.matricula_id, m.id) AS matricula_id,
+                       COALESCE(n.estudiante_id, m.estudiante_id) AS estudiante_id,
+                       e.codigo_estudiante,
+                       u.nombres,
+                       u.apellidos,
                        n.nota,
                        CASE WHEN n.nota IS NULL THEN NULL
                             ELSE RANK() OVER (ORDER BY n.nota DESC)
                        END AS puesto
-                FROM (
-                    SELECT m.id AS matricula_id,
-                           e.id AS estudiante_id,
-                           e.codigo_estudiante,
-                           u.nombres,
-                           u.apellidos
-                    FROM publicaciones_notas p
-                    JOIN matriculas m
-                      ON m.ciclo_id = p.ciclo_id
-                     AND m.estado = 'ACTIVA'
-                    JOIN estudiantes e ON e.id = m.estudiante_id
-                    JOIN usuarios u ON u.id = e.usuario_id
-                    WHERE p.id = ?
-                ) a
+                FROM publicaciones_notas p
+                LEFT JOIN matriculas m
+                  ON p.estado = 'BORRADOR'
+                 AND m.ciclo_id = p.ciclo_id
+                 AND m.estado = 'ACTIVA'
                 LEFT JOIN notas_semanales n
-                  ON n.publicacion_id = ?
-                 AND n.estudiante_id = a.estudiante_id
-                 AND n.matricula_id = a.matricula_id
-                ORDER BY a.apellidos, a.nombres, a.estudiante_id
+                  ON n.publicacion_id = p.id
+                 AND (
+                     (p.estado = 'BORRADOR'
+                      AND n.estudiante_id = m.estudiante_id
+                      AND n.matricula_id = m.id)
+                     OR p.estado = 'PUBLICADA'
+                 )
+                JOIN estudiantes e
+                  ON e.id = COALESCE(n.estudiante_id, m.estudiante_id)
+                JOIN usuarios u ON u.id = e.usuario_id
+                WHERE p.id = ?
+                ORDER BY u.apellidos, u.nombres, e.id
                 """, (rs, fila) -> new AlumnoFila(
                 rs.getObject("matricula_id", UUID.class),
                 rs.getObject("estudiante_id", UUID.class),
                 rs.getString("codigo_estudiante"),
                 rs.getString("nombres"),
                 rs.getString("apellidos"),
-                (Integer) rs.getObject("nota"),
-                (Integer) rs.getObject("puesto")), publicacionId, publicacionId);
+                rs.getObject("nota") == null ? null : rs.getInt("nota"),
+                rs.getObject("puesto") == null ? null : rs.getLong("puesto")), publicacionId);
     }
 
     public void reemplazarNotas(UUID publicacionId, List<NotaGuardada> notas) {
@@ -243,7 +242,7 @@ public class NotasRepository {
 
     public record AlumnoFila(
             UUID matriculaId, UUID estudianteId, String codigoEstudiante,
-            String nombres, String apellidos, Integer nota, Integer puesto) {}
+            String nombres, String apellidos, Integer nota, Long puesto) {}
 
     public record NotaGuardada(UUID estudianteId, UUID matriculaId, int nota) {}
 
