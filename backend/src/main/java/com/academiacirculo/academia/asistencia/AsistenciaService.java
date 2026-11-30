@@ -155,6 +155,8 @@ public class AsistenciaService {
             }
         } else {
             if (existentes.isEmpty()) throw new ConflictoDeDatosException("No hay una entrada registrada hoy. Registra primero la entrada.");
+            if ("FALTA".equals(existentes.getFirst().get("estado")))
+                throw new ConflictoDeDatosException("La fecha figura como falta. Secretaría debe revisar el registro antes de registrar una salida.");
             id = (UUID) existentes.getFirst().get("id");
             if (existentes.getFirst().get("salida_en") != null) {
                 mensaje = "La salida ya estaba registrada. No se duplicó.";
@@ -195,6 +197,7 @@ public class AsistenciaService {
             WHERE m.estado IN ('ACTIVA','FINALIZADA','RETIRADA')
               AND m.fecha_matricula <= calendario.dia::date
               AND (m.cerrada_en IS NULL OR calendario.dia::date <= m.cerrada_en::date)
+              AND h.dia_semana BETWEEN 1 AND 5
               AND EXTRACT(ISODOW FROM calendario.dia)=h.dia_semana
               AND (
                 calendario.dia::date < ?::date
@@ -267,6 +270,7 @@ public class AsistenciaService {
     @Transactional(readOnly=true)
     public List<Registro> propias(UUID usuario) {
         LocalDate inicioMes = LocalDate.now(LIMA).withDayOfMonth(1);
+        registrarFaltasCerradas(YearMonth.from(inicioMes));
         return consultar("u.id=? AND a.fecha>=? AND a.fecha<?",
             usuario, inicioMes, inicioMes.plusMonths(1));
     }

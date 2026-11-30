@@ -84,6 +84,8 @@ class AsistenciaIntegrationTests {
     }
     @Test void generaFaltaAlCerrarHorarioYPermiteJustificarla() {
         LocalDate ayer=LocalDate.now(lima).minusDays(1);
+        while (ayer.getDayOfWeek().getValue() > 5) ayer=ayer.minusDays(1);
+        jdbc.update("UPDATE ciclos SET fecha_inicio=? WHERE id=?",ayer,ciclo);
         jdbc.update("UPDATE matriculas SET fecha_matricula=? WHERE id=?",ayer,matricula);
         jdbc.update("INSERT INTO horarios_turno(turno_id,dia_semana,hora_entrada,hora_salida) VALUES (?,?, '08:00','13:00')",turno,ayer.getDayOfWeek().getValue());
         var lista=service.consultarSecretaria(ayer.toString().substring(0,7));

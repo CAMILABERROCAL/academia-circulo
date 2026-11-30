@@ -20,7 +20,8 @@ El administrador se crea mediante la configuración inicial; no existe perfil op
 - Salida: requiere entrada del mismo día. Las lecturas repetidas conservan las horas originales.
 - Concurrencia: bloqueo transaccional y unicidad por matrícula/fecha.
 - La búsqueda manual por celular y su marcación están implementadas en V30; el backend vuelve a validar matrícula, horario y deuda, y guarda el método MANUAL.
-- Las correcciones/justificaciones de secretaría y la generación automática de faltas siguen pendientes.
+- Secretaría consulta el mes, corrige el estado puntual/tardanza y justifica tardanzas y faltas. Cada cambio guarda estado anterior/nuevo, motivo, responsable y fecha en el historial.
+- Al consultar el mes, el backend genera faltas para días de horario de lunes a viernes ya cerrados sin marcación; no genera falta para el día actual hasta la hora de salida programada. La justificación de una falta conserva la falta original.
 - La V23 añade tablas de control de acceso por matrícula/turno. Conserva las tablas antiguas por grupo/sesión sin mezclarlas.
 
 ## Publicación
@@ -69,3 +70,13 @@ Prueba de interfaz con respuestas API controladas: QR visible, lectura mediante 
 - El servidor repite las validaciones de horario, matrícula, estado de cuenta y deuda. La marcación se registra con método MANUAL; la cámara conserva el método QR.
 - La migración V30 agrega los campos de método de entrada/salida sin alterar los registros anteriores.
 - Las pruebas de integración incluyen la búsqueda y marcación manual; aún deben ejecutarse en una base exclusiva de pruebas.
+
+
+## Revisión de asistencia por secretaría (30/11/2026)
+
+- Se agregó la vista mensual de asistencia en el panel de secretaría.
+- La vista permite justificar tardanzas/faltas y corregir entre PUNTUAL y TARDANZA con motivo obligatorio.
+- La migración V31 conserva la última revisión y crea un historial append-only con estado anterior/nuevo, motivo, responsable y fecha.
+- La migración V32 habilita faltas sin entrada ni responsable ficticios. Las faltas se generan al consultar el mes, para días hábiles con horario que ya concluyeron y sin marcación.
+- El portal del alumno muestra el estado de falta/tardanza justificada en su consulta mensual. La exposición en el portal del apoderado y la validación integral quedan pendientes.
+- La prueba de integración para generación/justificación de faltas y corrección de tardanzas fue agregada; aún debe ejecutarse con una base exclusiva de pruebas.
