@@ -48,6 +48,7 @@ public class NotasService {
         repository.crearBorradorSiNoExiste(cicloId, semana, usuarioId);
         PublicacionFila publicacion = bloquear(cicloId, semana);
         validarBorrador(publicacion);
+        repository.bloquearMatriculasActivas(cicloId);
 
         Map<UUID, AlumnoFila> activos = new HashMap<>();
         for (AlumnoFila alumno : repository.listarAlumnosActivos(cicloId)) {
@@ -89,6 +90,7 @@ public class NotasService {
         validarSemana(semana);
         PublicacionFila publicacion = bloquear(cicloId, semana);
         validarBorrador(publicacion);
+        repository.bloquearMatriculasActivas(cicloId);
 
         int alumnosActivos = repository.contarAlumnosActivos(cicloId);
         if (alumnosActivos == 0) {
