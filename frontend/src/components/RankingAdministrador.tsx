@@ -107,6 +107,7 @@ export default function RankingAdministrador() {
               ))}</tbody>
             </table>
           </div>}
+        {ranking && <p><a href={`/api/admin/notas/ciclos/${encodeURIComponent(cicloId)}/semanas/${Number(semana)}/excel`}>Descargar Excel con ranking completo</a></p>}
       </section>
     </>
   )
