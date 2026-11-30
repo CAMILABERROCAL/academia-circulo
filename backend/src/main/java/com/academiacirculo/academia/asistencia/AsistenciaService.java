@@ -2,7 +2,6 @@ package com.academiacirculo.academia.asistencia;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.security.SecureRandom;
 import java.sql.Timestamp;
 import java.time.*;
 import java.util.*;
@@ -15,7 +14,6 @@ import com.academiacirculo.academia.shared.exception.ConflictoDeDatosException;
 public class AsistenciaService {
     private static final ZoneId LIMA = ZoneId.of("America/Lima");
     private final JdbcTemplate jdbc;
-    private final SecureRandom random = new SecureRandom();
     private final com.academiacirculo.academia.pagos.ControlAccesoAlumno control;
     public AsistenciaService(JdbcTemplate jdbc,com.academiacirculo.academia.pagos.ControlAccesoAlumno control) { this.jdbc = jdbc;this.control=control; }
 
@@ -63,10 +61,13 @@ public class AsistenciaService {
             JOIN turnos_ciclo t ON t.id=m.turno_id
             JOIN ciclos c ON c.id=m.ciclo_id
             WHERE q.token_hash=? FOR UPDATE OF q, m, e, u, t, c
-            """, (rs, n) -> new Acceso(rs.getObject("estudiante", UUID.class),
-                rs.getObject("matricula", UUID.class), rs.getObject("turno_id", UUID.class),
-                rs.getTimestamp("expira_en").toInstant(), rs.getBoolean("habilitado"),
-                rs.getObject("fecha_inicio", LocalDate.class), rs.getObject("fecha_fin", LocalDate.class)), hash(token));
+            """, (rs, n) -> {
+                Timestamp vencimiento = rs.getTimestamp("expira_en");
+                return new Acceso(rs.getObject("estudiante", UUID.class),
+                    rs.getObject("matricula", UUID.class), rs.getObject("turno_id", UUID.class),
+                    vencimiento == null ? null : vencimiento.toInstant(), rs.getBoolean("habilitado"),
+                    rs.getObject("fecha_inicio", LocalDate.class), rs.getObject("fecha_fin", LocalDate.class));
+            }, hash(token));
         Instant ahora = Instant.now(); // after waiting for the lock
         if (accesos.isEmpty()) throw new ConflictoDeDatosException("QR inválido o matrícula inactiva. Pide al alumno generar un nuevo QR.");
         Acceso a = accesos.getFirst();
