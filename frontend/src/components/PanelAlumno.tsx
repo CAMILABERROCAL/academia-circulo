@@ -5,6 +5,7 @@ import './PanelSecretaria.css'
 import './FichaEstudiante.css'
 import MatriculaAcademica from './MatriculaAcademica'
 import { AsistenciaAlumno } from './Asistencia'
+import NotaActual from './NotaActual'
 
 type Perfil = {
   estudianteId: string
@@ -239,6 +240,7 @@ export default function PanelAlumno({
             </div>
           </section>
 
+          <NotaActual ruta="/api/estudiante/mi-nota" />
           <AsistenciaAlumno />
 
           <footer className="ps-pie">
