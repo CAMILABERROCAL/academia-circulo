@@ -133,7 +133,7 @@ La base original tiene autenticación, ficha de alumno, vínculos de apoderados,
 - V33 agrega publicaciones semanales por ciclo y notas generales por alumno; no modifica migraciones anteriores.
 - Secretaría dispone de captura por ciclo/semana en borrador. El valor vacío representa pendiente; 0 es una nota válida y explícita.
 - La publicación valida que todos los alumnos con matrícula activa en ese ciclo tengan una nota. Si no rindieron, secretaría registra 0. La operación es transaccional y la publicación pasa a estado definitivo, sin endpoint de edición posterior.
-- Los cambios de matrícula se bloquean durante el guardado/publicación para mantener consistente el conjunto de alumnos considerado.
+- Las matrículas activas del ciclo se bloquean durante el guardado/publicación para evitar cambios concurrentes sobre los registros que forman parte de esa operación.
 - El ranking se calcula sobre las notas publicadas con función RANK; los empates comparten puesto y la siguiente posición conserva el salto correspondiente.
 - Alumno y apoderado consultan únicamente la última nota y el puesto propios. La consulta de apoderado valida el vínculo del alumno. Secretaría no recibe posiciones en la consulta de borrador.
 - Administrador dispone de historial de publicaciones y consulta del ranking completo por ciclo/semana desde su panel.
