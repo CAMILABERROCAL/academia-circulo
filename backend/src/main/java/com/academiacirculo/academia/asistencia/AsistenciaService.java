@@ -168,7 +168,7 @@ public class AsistenciaService {
         return new Marcacion(mensaje, consultar("a.id=?", id).getFirst());
     }
 
-    @Transactional(readOnly=true)
+    @Transactional
     public List<Registro> consultarSecretaria(String mes) {
         YearMonth periodo;
         try { periodo = YearMonth.parse(mes); }
@@ -269,7 +269,7 @@ public class AsistenciaService {
     public List<Registro> hoy() {
         return consultar("a.fecha=?", LocalDate.now(LIMA));
     }
-    @Transactional(readOnly=true)
+    @Transactional
     public List<Registro> consultarApoderado(UUID estudianteId) {
         LocalDate inicioMes = LocalDate.now(LIMA).withDayOfMonth(1);
         registrarFaltasCerradas(YearMonth.from(inicioMes));
@@ -277,7 +277,7 @@ public class AsistenciaService {
             estudianteId, inicioMes, inicioMes.plusMonths(1));
     }
 
-    @Transactional(readOnly=true)
+    @Transactional
     public List<Registro> propias(UUID usuario) {
         LocalDate inicioMes = LocalDate.now(LIMA).withDayOfMonth(1);
         registrarFaltasCerradas(YearMonth.from(inicioMes));
