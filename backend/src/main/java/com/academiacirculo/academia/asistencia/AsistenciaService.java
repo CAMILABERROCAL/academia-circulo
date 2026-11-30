@@ -118,7 +118,7 @@ public class AsistenciaService {
                     rs.getObject("fecha_inicio", LocalDate.class), rs.getObject("fecha_fin", LocalDate.class));
             }, hash(token));
         Instant ahora = Instant.now(); // after waiting for the lock
-        if (accesos.isEmpty()) throw new ConflictoDeDatosException("QR inválido o matrícula inactiva. Pide al alumno generar un nuevo QR.");
+        if (accesos.isEmpty()) throw new ConflictoDeDatosException("QR no registrado o alumno sin matrícula activa. Acude a secretaría.");
         Acceso a = accesos.getFirst();
         // Los QR AC1 ya emitidos conservan su vencimiento durante la transición.
         // Los QR AC2 son fijos y no caducan.

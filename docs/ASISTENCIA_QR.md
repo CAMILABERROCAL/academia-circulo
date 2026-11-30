@@ -7,19 +7,20 @@
 4. Portero selecciona entrada o salida, activa la cámara y escanea el QR.
 5. La tabla muestra las marcaciones del día. El alumno consulta su asistencia mensual.
 
-El administrador y el director inicial se crean con los inicializadores existentes. Las cuentas nuevas deben cambiar la contraseña temporal al ingresar.
+El administrador se crea mediante la configuración inicial; no existe perfil operativo de director. Las cuentas nuevas deben cambiar la contraseña temporal al ingresar.
 
 ## Reglas actuales
 - Fecha y horarios en America/Lima; el servidor fija la hora, no el dispositivo.
-- QR opaco aleatorio de 256 bits, válido 5 minutos. No incluye nombre, DNI ni contraseña.
-- Un QR vigente por alumno. Generar otro invalida el anterior. En la BD solo se guarda SHA-256.
-- Credencial temporal reutilizable para entrada y salida durante su vigencia; no es un token de un solo uso. No compartir su imagen.
+- QR fijo AC2 basado en un UUID opaco del estudiante. No incluye nombre, DNI, celular ni contraseña y no vence.
+- Un solo QR por estudiante. No hay botón de regeneración. En la BD solo se guarda SHA-256 del contenido.
+- Los QR AC1 emitidos antes de V29 conservan su vencimiento de cinco minutos durante la transición. El panel del alumno obtiene el QR fijo AC2.
 - Una entrada y una salida por matrícula y día. No admite múltiples reingresos el mismo día ni turnos nocturnos que crucen medianoche.
 - Entrada: día con horario, ciclo dentro de fechas, matrícula activa y alumno/cuenta/turno habilitados. Desde 60 minutos antes hasta antes de finalizar el turno.
 - Tardanza: más de 15 minutos después de la entrada programada. Una tardanza no impide el ingreso.
 - Salida: requiere entrada del mismo día. Las lecturas repetidas conservan las horas originales.
 - Concurrencia: bloqueo transaccional y unicidad por matrícula/fecha.
-- La búsqueda manual por celular, las correcciones/justificaciones de secretaría y la generación automática de faltas siguen pendientes de implementar en este bloque.
+- La búsqueda manual por celular y su marcación están implementadas en V30; el backend vuelve a validar matrícula, horario y deuda, y guarda el método MANUAL.
+- Las correcciones/justificaciones de secretaría y la generación automática de faltas siguen pendientes.
 - La V23 añade tablas de control de acceso por matrícula/turno. Conserva las tablas antiguas por grupo/sesión sin mezclarlas.
 
 ## Publicación
@@ -58,3 +59,13 @@ Prueba de interfaz con respuestas API controladas: QR visible, lectura mediante 
 - El servicio conserva la huella SHA-256 y valida matrícula, ciclo, turno y deuda al registrar una marcación.
 - El panel del alumno carga el QR al entrar y permite descargarlo; ya no muestra un botón para regenerarlo.
 - Las pruebas de integración fueron actualizadas para comprobar estabilidad, ausencia de vencimiento y almacenamiento mediante hash. Deben ejecutarse contra una base exclusiva de pruebas antes de dar el bloque por validado.
+
+
+## Búsqueda y marcación manual (30/11/2026)
+
+- Portería puede buscar un alumno por celular de 9 dígitos, con o sin prefijo +51.
+- La búsqueda devuelve solo código, nombre, ciclo y turno del alumno con matrícula activa.
+- El portero debe confirmar el alumno y el tipo de movimiento antes de registrar.
+- El servidor repite las validaciones de horario, matrícula, estado de cuenta y deuda. La marcación se registra con método MANUAL; la cámara conserva el método QR.
+- La migración V30 agrega los campos de método de entrada/salida sin alterar los registros anteriores.
+- Las pruebas de integración incluyen la búsqueda y marcación manual; aún deben ejecutarse en una base exclusiva de pruebas.

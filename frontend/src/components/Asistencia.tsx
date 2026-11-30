@@ -102,7 +102,9 @@ export function PanelPortero({ sesion, ocupado, errorSesion, onSalir }: Props) {
         const { BrowserQRCodeReader } = await import('@zxing/browser')
         if (cancelado) return
         const reader = new BrowserQRCodeReader()
-        const control = await reader.decodeFromVideoDevice(undefined, video.current!, resultado => {
+        const dispositivos = await reader.listVideoInputDevices()
+        const camaraTrasera = dispositivos.find(d => /back|rear|environment|trasera/i.test(d.label)) ?? dispositivos.at(-1)
+        const control = await reader.decodeFromVideoDevice(camaraTrasera?.deviceId, video.current!, resultado => {
           if (!resultado || cancelado || enCurso.current) return
           const texto = resultado.getText()
           if (texto === ultimo.current.texto && Date.now() - ultimo.current.instante < 4000) return
