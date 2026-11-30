@@ -76,8 +76,7 @@ public class NotasSecretariaController {
     @GetMapping("/{cicloId}/{semana}/excel")
     public ResponseEntity<byte[]> exportarExcel(
             @PathVariable UUID cicloId,
-            @PathVariable int semana,
-            @AuthenticationPrincipal UsuarioPrincipal principal) {
+            @PathVariable int semana) {
         var publicacion = notasService.obtenerBorrador(cicloId, semana);
         byte[] archivo = excelService.generar(publicacion, false);
         return ResponseEntity.ok()
