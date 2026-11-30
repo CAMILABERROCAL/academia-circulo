@@ -216,10 +216,12 @@ public class AsistenciaService {
     public Registro justificar(UUID asistenciaId, String motivo, UUID responsable) {
         String razon = validarMotivo(motivo);
         var filas = jdbc.query("""
-            SELECT estado FROM asistencias_acceso WHERE id=? FOR UPDATE
-            """, (rs,n) -> rs.getString("estado"), asistenciaId);
+            SELECT estado, justificada FROM asistencias_acceso WHERE id=? FOR UPDATE
+            """, (rs,n) -> new Object[]{rs.getString("estado"), rs.getBoolean("justificada")}, asistenciaId);
         if (filas.isEmpty()) throw new ConflictoDeDatosException("No se encontró el registro de asistencia.");
-        String estado = filas.getFirst();
+        String estado = (String) filas.getFirst()[0];
+        boolean yaJustificada = (Boolean) filas.getFirst()[1];
+        if (yaJustificada) throw new ConflictoDeDatosException("Esta asistencia ya tiene una justificación registrada.");
         if (!Set.of("TARDANZA", "FALTA").contains(estado))
             throw new ConflictoDeDatosException("Solo se puede justificar una tardanza o falta registrada.");
         jdbc.update("""
@@ -291,7 +293,7 @@ public class AsistenciaService {
             FROM asistencias_acceso a JOIN matriculas m ON m.id=a.matricula_id
             JOIN estudiantes e ON e.id=m.estudiante_id JOIN usuarios u ON u.id=e.usuario_id
             JOIN ciclos c ON c.id=m.ciclo_id JOIN turnos_ciclo t ON t.id=m.turno_id
-            WHERE """ + " " + condicion + " ORDER BY a.entrada_en DESC LIMIT 500", (rs,n) -> new Registro(
+            WHERE """ + " " + condicion + " ORDER BY a.fecha DESC, a.entrada_en DESC NULLS LAST", (rs,n) -> new Registro(
                 rs.getObject("id", UUID.class), rs.getString("codigo_estudiante"), rs.getString("alumno"),
                 rs.getString("ciclo"), rs.getString("turno"), rs.getObject("fecha", LocalDate.class),
                 rs.getTimestamp("entrada_en") == null ? null : rs.getTimestamp("entrada_en").toInstant(),

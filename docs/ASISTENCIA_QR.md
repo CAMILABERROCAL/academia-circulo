@@ -78,5 +78,5 @@ Prueba de interfaz con respuestas API controladas: QR visible, lectura mediante 
 - La vista permite justificar tardanzas/faltas y corregir entre PUNTUAL y TARDANZA con motivo obligatorio.
 - La migración V31 conserva la última revisión y crea un historial append-only con estado anterior/nuevo, motivo, responsable y fecha.
 - La migración V32 habilita faltas sin entrada ni responsable ficticios. Las faltas se generan al consultar el mes, para días hábiles con horario que ya concluyeron y sin marcación.
-- El portal del alumno muestra el estado de falta/tardanza justificada en su consulta mensual. La exposición en el portal del apoderado y la validación integral quedan pendientes.
+- Los portales del alumno y del apoderado muestran la asistencia del mes actual, incluida la falta/tardanza justificada. El endpoint del apoderado verifica el vínculo antes de devolver datos.
 - La prueba de integración para generación/justificación de faltas y corrección de tardanzas fue agregada; aún debe ejecutarse con una base exclusiva de pruebas.
