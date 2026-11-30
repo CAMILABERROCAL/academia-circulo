@@ -62,7 +62,7 @@ export default function NotasSecretaria() {
   }, [])
 
   useEffect(() => {
-    if (!cicloId || !Number.isInteger(Number(semana)) || Number(semana) < 1 || Number(semana) > 60) {
+    if (!cicloId || !Number.isInteger(Number(semana)) || Number(semana) < 1 || false) {
       setPublicacion(null)
       return
     }
@@ -177,7 +177,7 @@ export default function NotasSecretaria() {
           </div>
           <div className="ps-busqueda-campo">
             <label htmlFor="notas-semana">Semana</label>
-            <input id="notas-semana" type="number" min="1" max="60" step="1" value={semana} disabled={guardando} onChange={e => setSemana(e.target.value)} />
+            <input id="notas-semana" type="number" min="1" step="1" value={semana} disabled={guardando} onChange={e => setSemana(e.target.value)} />
           </div>
         </div>
 
