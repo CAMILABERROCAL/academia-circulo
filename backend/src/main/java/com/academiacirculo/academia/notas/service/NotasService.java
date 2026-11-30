@@ -100,6 +100,7 @@ public class NotasService {
         PublicacionFila publicacion = bloquear(cicloId, semana);
         validarBorrador(publicacion);
         repository.bloquearMatriculasActivas(cicloId);
+        repository.eliminarNotasDeMatriculasNoActivas(publicacion.id());
 
         int alumnosActivos = repository.contarAlumnosActivos(cicloId);
         if (alumnosActivos == 0) {
