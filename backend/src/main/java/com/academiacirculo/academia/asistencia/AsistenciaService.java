@@ -268,6 +268,14 @@ public class AsistenciaService {
         return consultar("a.fecha=?", LocalDate.now(LIMA));
     }
     @Transactional(readOnly=true)
+    public List<Registro> consultarApoderado(UUID estudianteId) {
+        LocalDate inicioMes = LocalDate.now(LIMA).withDayOfMonth(1);
+        registrarFaltasCerradas(YearMonth.from(inicioMes));
+        return consultar("e.id=? AND a.fecha>=? AND a.fecha<?",
+            estudianteId, inicioMes, inicioMes.plusMonths(1));
+    }
+
+    @Transactional(readOnly=true)
     public List<Registro> propias(UUID usuario) {
         LocalDate inicioMes = LocalDate.now(LIMA).withDayOfMonth(1);
         registrarFaltasCerradas(YearMonth.from(inicioMes));

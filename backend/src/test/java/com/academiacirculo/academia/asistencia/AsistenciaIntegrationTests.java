@@ -88,8 +88,9 @@ class AsistenciaIntegrationTests {
         jdbc.update("UPDATE ciclos SET fecha_inicio=? WHERE id=?",ayer,ciclo);
         jdbc.update("UPDATE matriculas SET fecha_matricula=? WHERE id=?",ayer,matricula);
         jdbc.update("INSERT INTO horarios_turno(turno_id,dia_semana,hora_entrada,hora_salida) VALUES (?,?, '08:00','13:00')",turno,ayer.getDayOfWeek().getValue());
-        var lista=service.consultarSecretaria(ayer.toString().substring(0,7));
-        var falta=lista.stream().filter(r->r.fecha().equals(ayer)).findFirst().orElseThrow();
+        LocalDate fechaFalta=ayer;
+        var lista=service.consultarSecretaria(fechaFalta.toString().substring(0,7));
+        var falta=lista.stream().filter(r->r.fecha().equals(fechaFalta)).findFirst().orElseThrow();
         assertEquals("FALTA",falta.estado());
         assertNull(falta.entradaEn());
         var justificada=service.justificar(falta.id(),"Motivo de salud informado a secretaría",portero);

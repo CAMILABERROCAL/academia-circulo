@@ -13,6 +13,50 @@ type Alumno = {
   parentesco: string
 }
 
+type RegistroAsistencia = {
+  id: string
+  fecha: string
+  entradaEn: string | null
+  salidaEn: string | null
+  estado: string
+  justificada: boolean
+  motivoRevision: string | null
+}
+
+function horaLima(valor: string | null) {
+  return valor ? new Intl.DateTimeFormat('es-PE', {
+    timeZone: 'America/Lima', hour: '2-digit', minute: '2-digit',
+  }).format(new Date(valor)) : '—'
+}
+
+function AsistenciaApoderado({ estudianteId }: { estudianteId: string }) {
+  const [registros, setRegistros] = useState<RegistroAsistencia[]>([])
+  const [cargando, setCargando] = useState(true)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    const abort = new AbortController()
+    consultar<RegistroAsistencia[]>(`/api/apoderado/hijos/${encodeURIComponent(estudianteId)}/asistencias`, abort.signal)
+      .then(setRegistros)
+      .catch(e => { if (!abort.signal.aborted) setError(e instanceof Error ? e.message : 'No se pudo consultar la asistencia.') })
+      .finally(() => { if (!abort.signal.aborted) setCargando(false) })
+    return () => abort.abort()
+  }, [estudianteId])
+  return <section className="ps-tarjeta" style={{ marginTop: 18, padding: 20 }}>
+    <h3>Asistencia del mes actual</h3>
+    {cargando ? <p role="status">Consultando asistencia…</p> : error ? <p className="ps-error" role="alert">{error}</p>
+      : registros.length === 0 ? <p>No hay registros de asistencia para este mes.</p>
+      : <div className="ps-tabla-contenedor"><table className="ps-tabla">
+        <thead><tr><th>Fecha</th><th>Entrada</th><th>Salida</th><th>Estado</th><th>Observación</th></tr></thead>
+        <tbody>{registros.map(r => <tr key={r.id}>
+          <td>{r.fecha.split('-').reverse().join('/')}</td>
+          <td>{horaLima(r.entradaEn)}</td><td>{horaLima(r.salidaEn)}</td>
+          <td>{r.estado === 'FALTA' ? (r.justificada ? 'Falta justificada' : 'Falta') : r.estado === 'TARDANZA' ? (r.justificada ? 'Tardanza justificada' : 'Tardanza') : 'Puntual'}</td>
+          <td>{r.motivoRevision || '—'}</td>
+        </tr>)}</tbody>
+      </table></div>}
+  </section>
+}
+
 type Props = {
   estudianteId: string
   onCerrar: () => void
@@ -182,6 +226,7 @@ export default function DetalleAlumnoApoderado({
               key={`matricula-${estudianteId}-${intento}`}
               ruta={`/api/apoderado/hijos/${encodeURIComponent(estudianteId)}/matricula-activa`}
             />
+            <AsistenciaApoderado estudianteId={estudianteId} />
           </>
         ) : null}
       </div>
