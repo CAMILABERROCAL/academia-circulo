@@ -40,6 +40,21 @@ public class NotasRepository {
                 """, cicloId, semana, usuarioId);
     }
 
+    public Optional<PublicacionFila> buscarPublicacion(UUID cicloId, int semana) {
+        return jdbcTemplate.query(\"\"\"
+                SELECT id, ciclo_id, semana, estado, publicado_en
+                FROM publicaciones_notas
+                WHERE ciclo_id = ? AND semana = ?
+                \"\"\", rs -> rs.next()
+                ? Optional.of(new PublicacionFila(
+                        rs.getObject(\"id\", UUID.class),
+                        rs.getObject(\"ciclo_id\", UUID.class),
+                        rs.getInt(\"semana\"),
+                        rs.getString(\"estado\"),
+                        rs.getObject(\"publicado_en\", OffsetDateTime.class)))
+                : Optional.empty(), cicloId, semana);
+    }
+
     public Optional<PublicacionFila> bloquearPublicacion(UUID cicloId, int semana) {
         return jdbcTemplate.query("""
                 SELECT id, ciclo_id, semana, estado, publicado_en
