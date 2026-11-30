@@ -43,12 +43,10 @@ public class NotasSecretariaController {
     @GetMapping("/{cicloId}/{semana}")
     public ResponseEntity<NotasService.PublicacionResponse> obtenerBorrador(
             @PathVariable UUID cicloId,
-            @PathVariable int semana,
-            @AuthenticationPrincipal UsuarioPrincipal principal) {
-        UUID usuarioId = obtenerUsuarioId(principal);
+            @PathVariable int semana) {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
-                .body(notasService.obtenerBorrador(cicloId, semana, usuarioId));
+                .body(notasService.obtenerBorrador(cicloId, semana));
     }
 
     @PutMapping("/{cicloId}/{semana}")
@@ -80,8 +78,7 @@ public class NotasSecretariaController {
             @PathVariable UUID cicloId,
             @PathVariable int semana,
             @AuthenticationPrincipal UsuarioPrincipal principal) {
-        UUID usuarioId = obtenerUsuarioId(principal);
-        var publicacion = notasService.obtenerBorrador(cicloId, semana, usuarioId);
+        var publicacion = notasService.obtenerBorrador(cicloId, semana);
         byte[] archivo = excelService.generar(publicacion, false);
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(
