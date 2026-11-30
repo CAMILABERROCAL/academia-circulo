@@ -84,18 +84,19 @@ class AsistenciaIntegrationTests {
         assertTrue(service.propias(usuario).isEmpty());
     }
     @Test void rechazaQrInvalido() { assertThrows(IllegalArgumentException.class,()->service.marcar("1234","ENTRADA",portero)); }
-    @Test void rechazaQrVencido() {
+    @Test void qrFijoNoTieneVencimiento() {
         var qr=service.generar(usuario);
-        jdbc.update("UPDATE credenciales_qr_acceso SET expira_en=? WHERE estudiante_id=?",Timestamp.from(Instant.now().minusSeconds(1)),estudiante);
-        assertThrows(ConflictoDeDatosException.class,()->service.marcar(qr.contenido(),"ENTRADA",portero));
+        assertNull(qr.expiraEn());
+        assertNull(jdbc.queryForObject("SELECT expira_en FROM credenciales_qr_acceso WHERE estudiante_id=?",Timestamp.class,estudiante));
+        assertNotNull(service.marcar(qr.contenido(),"ENTRADA",portero).registro());
     }
-    @Test void renovarInvalidaAnteriorYNoGuardaTokenEnClaro() {
-        var anterior=service.generar(usuario); var nuevo=service.generar(usuario);
-        assertNotEquals(anterior.contenido(),nuevo.contenido());
+    @Test void qrPermaneceFijoYNoGuardaTokenEnClaro() {
+        var primero=service.generar(usuario); var siguiente=service.generar(usuario);
+        assertEquals(primero.contenido(),siguiente.contenido());
+        assertTrue(primero.contenido().startsWith("AC2:"));
         String almacenado=jdbc.queryForObject("SELECT token_hash FROM credenciales_qr_acceso WHERE estudiante_id=?",String.class,estudiante);
-        assertEquals(64,almacenado.length()); assertNotEquals(nuevo.contenido(),almacenado);
-        assertThrows(ConflictoDeDatosException.class,()->service.marcar(anterior.contenido(),"ENTRADA",portero));
-        assertNotNull(service.marcar(nuevo.contenido(),"ENTRADA",portero).registro());
+        assertEquals(64,almacenado.length()); assertNotEquals(siguiente.contenido(),almacenado);
+        assertNotNull(service.marcar(primero.contenido(),"ENTRADA",portero).registro());
     }
     @Test void rechazaMatriculaInactiva() {
         var qr=service.generar(usuario);

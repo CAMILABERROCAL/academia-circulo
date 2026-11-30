@@ -15,7 +15,7 @@ import com.academiacirculo.academia.security.service.UsuarioPrincipal;
 public class AsistenciaController {
     private final AsistenciaService service;
     public AsistenciaController(AsistenciaService service) { this.service = service; }
-    public record Solicitud(@NotBlank @Pattern(regexp="AC1:[A-Za-z0-9_-]{43}", message="QR no válido.") String token,
+    public record Solicitud(@NotBlank @Pattern(regexp="AC1:[A-Za-z0-9_-]{43}|AC2:[0-9a-fA-F-]{36}", message="QR no válido.") String token,
             @NotBlank @Pattern(regexp="ENTRADA|SALIDA") String tipo) {}
 
     @PostMapping("/api/estudiante/mi-qr")

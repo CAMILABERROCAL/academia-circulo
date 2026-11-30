@@ -34,20 +34,21 @@ public class AsistenciaService {
             AND EXISTS (SELECT 1 FROM matriculas m WHERE m.estudiante_id=e.id AND m.estado='ACTIVA')
             """, (rs, n) -> rs.getObject("id", UUID.class), usuario);
         if (estudiantes.isEmpty()) throw new ConflictoDeDatosException("Necesitas una matrícula activa para generar tu QR.");
-        byte[] bytes = new byte[32];
-        random.nextBytes(bytes);
-        String token = "AC1:" + Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-        Instant expira = Instant.now().plusSeconds(300);
+        // El UUID interno del estudiante actúa como identificador opaco y estable.
+        // Solo se almacena su hash; el QR no contiene datos personales.
+        String token = "AC2:" + estudiantes.getFirst();
         jdbc.update("""
-            INSERT INTO credenciales_qr_acceso(estudiante_id, token_hash, expira_en) VALUES (?, ?, ?)
-            ON CONFLICT (estudiante_id) DO UPDATE SET token_hash=EXCLUDED.token_hash, expira_en=EXCLUDED.expira_en
-            """, estudiantes.getFirst(), hash(token), Timestamp.from(expira));
-        return new Qr(token, expira);
+            INSERT INTO credenciales_qr_acceso(estudiante_id, token_hash, expira_en) VALUES (?, ?, NULL)
+            ON CONFLICT (estudiante_id) DO UPDATE SET token_hash=EXCLUDED.token_hash, expira_en=NULL
+            """, estudiantes.getFirst(), hash(token));
+        return new Qr(token, null);
     }
 
     @Transactional
     public Marcacion marcar(String token, String tipo, UUID responsable) {
-        if (token == null || !token.matches("AC1:[A-Za-z0-9_-]{43}"))
+        boolean temporal = token != null && token.matches("AC1:[A-Za-z0-9_-]{43}");
+        boolean fijo = token != null && token.matches("AC2:[0-9a-fA-F-]{36}");
+        if (!temporal && !fijo)
             throw new IllegalArgumentException("Este QR no pertenece a Academia Círculo.");
         if (!Set.of("ENTRADA", "SALIDA").contains(tipo)) throw new IllegalArgumentException("Selecciona entrada o salida.");
         // Lock the credential and enrollment: two cameras cannot create duplicate attendance.
@@ -69,7 +70,10 @@ public class AsistenciaService {
         Instant ahora = Instant.now(); // after waiting for the lock
         if (accesos.isEmpty()) throw new ConflictoDeDatosException("QR inválido o matrícula inactiva. Pide al alumno generar un nuevo QR.");
         Acceso a = accesos.getFirst();
-        if (!ahora.isBefore(a.expira())) throw new ConflictoDeDatosException("El QR venció. Pide al alumno generar uno nuevo.");
+        // Los QR AC1 ya emitidos conservan su vencimiento durante la transición.
+        // Los QR AC2 son fijos y no caducan.
+        if (temporal && a.expira() != null && !ahora.isBefore(a.expira()))
+            throw new ConflictoDeDatosException("El QR temporal venció. Solicita el QR personal actualizado.");
         if (!a.habilitado()) throw new ConflictoDeDatosException("El alumno, su cuenta, ciclo y turno deben estar habilitados.");
         LocalDate fecha = ahora.atZone(LIMA).toLocalDate();
         if (fecha.isBefore(a.inicio()) || fecha.isAfter(a.fin())) throw new ConflictoDeDatosException("La fecha está fuera del periodo del ciclo.");
