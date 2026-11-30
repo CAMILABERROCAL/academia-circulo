@@ -44,7 +44,7 @@ public class NotasExcelService {
                 alumnos = alumnos.sorted(
                         Comparator.comparing(
                                 AlumnoNota::puesto,
-                                Comparator.nullsLast(Long::compareTo)));
+                                Comparator.nullsLast(Comparator.naturalOrder())));
             }
 
             int fila = 4;
