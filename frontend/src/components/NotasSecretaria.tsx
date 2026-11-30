@@ -134,6 +134,17 @@ export default function NotasSecretaria() {
     setError('')
     setAviso('')
     try {
+      const borradorGuardado = await enviar<Publicacion>(
+        `/api/secretaria/notas/${encodeURIComponent(cicloId)}/${Number(semana)}`,
+        {
+          notas: publicacion.alumnos.map(alumno => ({
+            estudianteId: alumno.estudianteId,
+            nota: alumno.nota,
+          })),
+        },
+        'PUT',
+      )
+      setPublicacion(borradorGuardado)
       const datos = await enviar<Publicacion>(
         `/api/secretaria/notas/${encodeURIComponent(cicloId)}/${Number(semana)}/publicar`,
         undefined,
