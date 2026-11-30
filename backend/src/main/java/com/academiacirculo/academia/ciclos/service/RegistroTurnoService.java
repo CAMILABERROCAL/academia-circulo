@@ -31,7 +31,7 @@ public class RegistroTurnoService {
     }
 
     @Transactional
-    @PreAuthorize("hasAuthority('ROLE_DIRECTOR')")
+    @PreAuthorize("hasAuthority('ROLE_SECRETARIA')")
     public UUID crear(
             @NotNull UUID cicloId,
             @NotNull @Valid CrearTurnoRequest solicitud) {

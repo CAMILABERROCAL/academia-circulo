@@ -10,7 +10,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.academiacirculo.academia.estudiantes.dto.FichaEstudianteResponse;
 import com.academiacirculo.academia.estudiantes.dto.RegistrarEstudianteRequest;
 import com.academiacirculo.academia.estudiantes.service.RegistroEstudianteService;
 
@@ -30,18 +29,18 @@ public class RegistroEstudianteController {
     }
 
     @PostMapping
-    public ResponseEntity<FichaEstudianteResponse> registrar(
+    public ResponseEntity<RegistroEstudianteService.RegistroResultado> registrar(
             @Valid @RequestBody RegistrarEstudianteRequest solicitud) {
 
-        FichaEstudianteResponse ficha = registroEstudianteService.registrar(solicitud);
+        var resultado = registroEstudianteService.registrar(solicitud);
 
         URI ubicacion = URI.create(
                 "/api/secretaria/estudiantes/"
-                        + ficha.estudianteId()
+                        + resultado.ficha().estudianteId()
                         + "/ficha");
 
         return ResponseEntity.created(ubicacion)
                 .cacheControl(CacheControl.noStore())
-                .body(ficha);
+                .body(resultado);
     }
 }

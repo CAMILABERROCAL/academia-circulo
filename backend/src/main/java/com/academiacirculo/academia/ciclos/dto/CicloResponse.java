@@ -7,6 +7,7 @@ public record CicloResponse(
         UUID cicloId,
         String codigo,
         String nombre,
+        String tipoCiclo,
         LocalDate fechaInicio,
         LocalDate fechaFin,
         int duracionMeses,

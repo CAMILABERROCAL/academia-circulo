@@ -29,6 +29,10 @@ import jakarta.validation.constraints.NotNull;
 @Validated
 public class RegistroEstudianteService {
 
+    public record RegistroResultado(FichaEstudianteResponse ficha, String passwordTemporal) {
+        @Override public String toString() { return "RegistroResultado[datos protegidos]"; }
+    }
+    private static final java.security.SecureRandom RANDOM = new java.security.SecureRandom();
     private static final ZoneId ZONA_ACADEMIA = ZoneId.of("America/Lima");
 
     private final UsuarioService usuarioService;
@@ -50,7 +54,7 @@ public class RegistroEstudianteService {
 
     @Transactional
     @PreAuthorize("hasAuthority('ROLE_SECRETARIA')")
-    public FichaEstudianteResponse registrar(
+    public RegistroResultado registrar(
             @NotNull @Valid RegistrarEstudianteRequest solicitud) {
 
         UUID responsableId = obtenerResponsableId();
@@ -84,14 +88,17 @@ public class RegistroEstudianteService {
             celular = celular.substring(3);
         }
 
-        // Identificador interno. El alumno ingresará con celular y código.
+        // Identificador interno. El alumno ingresará con celular y contraseña.
         String nombreUsuario = "alumno."
                 + UUID.randomUUID().toString().replace("-", "");
 
+        byte[] bytes = new byte[18];
+        RANDOM.nextBytes(bytes);
+        String claveTemporal = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
         var cuenta = usuarioService.crear(new CrearUsuarioRequest(
                 nombreUsuario,
                 ficha.correo().strip().toLowerCase(Locale.ROOT),
-                solicitud.passwordTemporal(),
+                claveTemporal,
                 ficha.nombres(),
                 ficha.apellidos(),
                 null,
@@ -114,9 +121,10 @@ public class RegistroEstudianteService {
                 responsableId,
                 estudianteId);
 
-        return fichaRepository.buscarFicha(estudianteId)
+        var registrada = fichaRepository.buscarFicha(estudianteId)
                 .orElseThrow(() -> new IllegalStateException(
                         "No se pudo consultar la ficha recién registrada."));
+        return new RegistroResultado(registrada, claveTemporal);
     }
 
     private UUID obtenerResponsableId() {

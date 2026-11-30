@@ -40,6 +40,15 @@ public class UsuarioService {
                                         "El rol Director no puede asignarse desde la creación general de usuarios.");
                 }
 
+                if (request.rol() == CodigoRol.ROLE_ESTUDIANTE
+                        && (request.telefono() == null || !request.telefono().matches("^(?:\\+51)?9[0-9]{8}$"))) {
+                        throw new IllegalArgumentException("El alumno necesita un celular peruano válido.");
+                }
+                if (request.rol() != CodigoRol.ROLE_ESTUDIANTE
+                        && (request.correo() == null || request.correo().isBlank())) {
+                        throw new IllegalArgumentException("El correo de acceso es obligatorio.");
+                }
+
                 String nombreUsuario = request.nombreUsuario()
                                 .trim()
                                 .toLowerCase(Locale.ROOT);

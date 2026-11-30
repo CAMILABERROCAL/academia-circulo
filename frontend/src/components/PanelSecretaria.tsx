@@ -1,3 +1,5 @@
+import Pagos from './Pagos'
+import GestionMatricula from './GestionMatricula'
 import FichaEstudiante from './FichaEstudiante'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -6,9 +8,11 @@ import type { Sesion } from '../lib/api'
 import './PanelSecretaria.css'
 import RegistrarAlumno from './RegistrarAlumno'
 import ListadoApoderados from './ListadoApoderados'
-import ListadoCiclos from './ListadoCiclos'
+import GestionCiclos from './GestionCiclos'
 import RegistrarMatricula from './RegistrarMatricula'
 import InicioSecretaria from './InicioSecretaria'
+import AsistenciaSecretaria from './AsistenciaSecretaria'
+import NotasSecretaria from './NotasSecretaria'
 
 
 type EstudianteResumen = {
@@ -51,11 +55,12 @@ export default function PanelSecretaria({
   const [intento, setIntento] = useState(0)
   const [estudianteSeleccionado, setEstudianteSeleccionado] =
   useState<string | null>(null)
+  const [gestionAlumno, setGestionAlumno] = useState<EstudianteResumen | null>(null)
   const [registrandoAlumno, setRegistrandoAlumno] = useState(false)
 const [alumnoParaMatricular, setAlumnoParaMatricular] =
   useState<EstudianteResumen | null>(null)
 const [seccion, setSeccion] =
-  useState<'inicio' | 'alumnos' | 'apoderados' | 'ciclos'>('inicio')
+  useState<'inicio' | 'alumnos' | 'apoderados' | 'ciclos' | 'pagos' | 'asistencia' | 'notas'>('inicio')
 
   useEffect(() => {
     const controlador = new AbortController()
@@ -134,6 +139,7 @@ const [seccion, setSeccion] =
   
  return (
   <div className="panel-secretaria">
+    {gestionAlumno && <GestionMatricula alumno={gestionAlumno} onCerrar={() => { setGestionAlumno(null); setIntento(v => v + 1) }} />}
 {alumnoParaMatricular && (
   <RegistrarMatricula
     key={alumnoParaMatricular.estudianteId}
@@ -222,6 +228,14 @@ const [seccion, setSeccion] =
             Ciclos
           </button>
 
+          <button type="button" className={`ps-menu-opcion ${seccion === 'pagos' ? 'ps-menu-activo' : ''}`} onClick={() => setSeccion('pagos')}>S/ Mensualidades y pagos</button>
+          <button type="button" className={`ps-menu-opcion ${seccion === 'notas' ? 'ps-menu-activo' : ''}`} aria-current={seccion === 'notas' ? 'page' : undefined} onClick={() => setSeccion('notas')}>
+            <span aria-hidden="true">✎</span>Notas semanales
+          </button>
+          <button type="button" className={`ps-menu-opcion ${seccion === 'asistencia' ? 'ps-menu-activo' : ''}`} aria-current={seccion === 'asistencia' ? 'page' : undefined} onClick={() => setSeccion('asistencia')}>
+            <span aria-hidden="true">◷</span>Asistencia
+          </button>
+
         </nav>
 
         <div className="ps-lateral-pie">
@@ -251,6 +265,9 @@ const [seccion, setSeccion] =
           </div>
         </header>
 
+        {seccion === 'pagos' && <main className="ps-contenido"><Pagos /></main>}
+        <main className="ps-contenido" hidden={seccion !== 'asistencia'}><AsistenciaSecretaria /></main>
+        <main className="ps-contenido" hidden={seccion !== 'notas'}><NotasSecretaria /></main>
         {seccion === 'inicio' && (
   <main className="ps-contenido" id="inicio-secretaria">
     {errorSesion && (
@@ -445,6 +462,7 @@ const [seccion, setSeccion] =
             >
               Ver ficha
             </button>
+            <button type="button" className="ps-boton-secundario" onClick={() => setGestionAlumno(alumno)}>Gestionar matrícula</button>
 
             <button
               type="button"
@@ -534,7 +552,7 @@ const [seccion, setSeccion] =
               </div>
             )}
 
-            <ListadoCiclos />
+            <GestionCiclos />
 
             <footer className="ps-pie">
               Academia Círculo · Sistema académico

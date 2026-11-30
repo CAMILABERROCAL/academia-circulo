@@ -17,6 +17,8 @@ public record CrearCicloRequest(
 
         @NotBlank(message = "El nombre es obligatorio.") @Size(max = 120) String nombre,
 
+        @NotBlank(message = "Selecciona el tipo de ciclo.") @Pattern(regexp = "^(ANUAL|SEMESTRAL|ESCOLAR)$", message = "El tipo de ciclo debe ser ANUAL, SEMESTRAL o ESCOLAR.") String tipoCiclo,
+
         @NotNull(message = "La fecha de inicio es obligatoria.") LocalDate fechaInicio,
 
         @NotNull(message = "La fecha de fin es obligatoria.") LocalDate fechaFin,

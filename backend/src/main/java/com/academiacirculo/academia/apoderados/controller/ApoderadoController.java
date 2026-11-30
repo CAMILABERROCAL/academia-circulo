@@ -2,6 +2,7 @@ package com.academiacirculo.academia.apoderados.controller;
 
 import java.util.List;
 import java.util.UUID;
+import com.academiacirculo.academia.asistencia.AsistenciaService;
 
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
@@ -24,11 +25,14 @@ import com.academiacirculo.academia.shared.exception.RecursoNoEncontradoExceptio
 public class ApoderadoController {
 
     private final AlumnoVinculadoRepository alumnoVinculadoRepository;
+    private final AsistenciaService asistenciaService;
 
     public ApoderadoController(
-            AlumnoVinculadoRepository alumnoVinculadoRepository) {
+            AlumnoVinculadoRepository alumnoVinculadoRepository,
+            AsistenciaService asistenciaService) {
 
         this.alumnoVinculadoRepository = alumnoVinculadoRepository;
+        this.asistenciaService = asistenciaService;
     }
 
     @GetMapping("/hijos")
@@ -61,6 +65,19 @@ public class ApoderadoController {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .body(hijo);
+    }
+
+    @GetMapping("/hijos/{estudianteId}/asistencias")
+    public ResponseEntity<List<AsistenciaService.Registro>> consultarAsistenciaHijo(
+            @PathVariable("estudianteId") UUID estudianteId,
+            @AuthenticationPrincipal UsuarioPrincipal principal) {
+        UUID usuarioApoderadoId = obtenerUsuarioId(principal);
+        alumnoVinculadoRepository.buscarHijoPorId(usuarioApoderadoId, estudianteId)
+                .orElseThrow(() -> new RecursoNoEncontradoException(
+                        "No se encontró el alumno solicitado."));
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(asistenciaService.consultarApoderado(estudianteId));
     }
 
     private UUID obtenerUsuarioId(UsuarioPrincipal principal) {

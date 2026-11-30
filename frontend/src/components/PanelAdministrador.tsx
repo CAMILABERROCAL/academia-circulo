@@ -1,8 +1,12 @@
+import { useState } from 'react'
+import DashboardAdministrador from './DashboardAdministrador'
+import Pagos from './Pagos'
 import type { Sesion } from '../lib/api'
 import ListadoCiclos from './ListadoCiclos'
 import './PanelSecretaria.css'
-import { useState } from 'react'
-import CrearCiclo from './CrearCiclo'
+import CrearPersonal from './CrearPersonal'
+import './Asistencia.css'
+import RankingAdministrador from './RankingAdministrador'
 
 type Props = {
   sesion: Sesion
@@ -17,9 +21,7 @@ export default function PanelAdministrador({
   errorSesion,
   onSalir,
 }: Props) {
-      const [creandoCiclo, setCreandoCiclo] = useState(false)
-  const [versionListado, setVersionListado] = useState(0)
-  const [aviso, setAviso] = useState('')
+  const [seccion, setSeccion] = useState<'inicio' | 'personal' | 'ciclos' | 'pagos' | 'ranking'>('inicio')
   const iniciales = [
     sesion.nombres.trim().charAt(0),
     sesion.apellidos.trim().charAt(0),
@@ -39,14 +41,7 @@ export default function PanelAdministrador({
         <p className="ps-menu-titulo">ADMINISTRACIÓN</p>
 
         <nav className="ps-navegacion" aria-label="Secciones disponibles">
-          <a
-            className="ps-menu-opcion ps-menu-activo"
-            href="#ciclos-admin"
-            aria-current="page"
-          >
-            <span aria-hidden="true">▤</span>
-            Ciclos
-          </a>
+          {([['inicio','Inicio'],['personal','Personal'],['ciclos','Ciclos'],['pagos','Mensualidades y pagos'],['ranking','Ranking académico']] as const).map(([id,titulo]) => <button key={id} type="button" className={`ps-menu-opcion ${seccion === id ? 'ps-menu-activo' : ''}`} aria-current={seccion === id ? 'page' : undefined} onClick={() => setSeccion(id)}>{titulo}</button>)}
         </nav>
 
         <div className="ps-lateral-pie">
@@ -79,57 +74,17 @@ export default function PanelAdministrador({
         </header>
 
         <main className="ps-contenido" id="ciclos-admin">
+          {seccion === 'inicio' && <DashboardAdministrador />}
+          {seccion === 'personal' && <CrearPersonal />}
+          {seccion === 'pagos' && <Pagos administrador />}
+          {seccion === 'ranking' && <RankingAdministrador />}
           {errorSesion && (
             <div className="ps-error" role="alert">
               {errorSesion}
             </div>
           )}
 
-                    {creandoCiclo && (
-            <CrearCiclo
-              onCerrar={() => {
-                setCreandoCiclo(false)
-                setVersionListado((valor) => valor + 1)
-              }}
-              onCreado={(ciclo) => {
-                setCreandoCiclo(false)
-                setAviso(
-                  `Ciclo ${ciclo.codigo} — ${ciclo.nombre} creado correctamente.`,
-                )
-                setVersionListado((valor) => valor + 1)
-              }}
-            />
-          )}
-
-          {aviso && (
-            <div className="mensaje mensaje-aviso" role="status">
-              {aviso}
-            </div>
-          )}
-
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'flex-end',
-              marginBottom: 16,
-            }}
-          >
-            <button
-              type="button"
-              className="ps-boton-primario"
-              onClick={() => {
-                setAviso('')
-                setCreandoCiclo(true)
-              }}
-            >
-              + Crear ciclo
-            </button>
-          </div>
-
-          <ListadoCiclos
-            key={versionListado}
-            ruta="/api/admin/ciclos"
-          />
+          {seccion === 'ciclos' && <ListadoCiclos ruta="/api/admin/ciclos" />}
 
           <footer className="ps-pie">
             Academia Círculo · Sistema académico

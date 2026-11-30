@@ -66,7 +66,7 @@ export default function TurnosDelCiclo({
 
       try {
         const datos = await consultar<Turno[]>(
-          `/api/director/ciclos/${encodeURIComponent(cicloId)}/turnos`,
+          `/api/secretaria/ciclos/${encodeURIComponent(cicloId)}/turnos`,
           controlador.signal,
         )
 

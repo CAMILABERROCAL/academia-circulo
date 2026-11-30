@@ -19,7 +19,7 @@ public class CicloService {
     }
 
     @Transactional(readOnly = true)
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_SECRETARIA', 'ROLE_DIRECTOR')")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_SECRETARIA')")
     public List<CicloResponse> listar(int pagina, int tamanio) {
         if (pagina < 0) {
             throw new IllegalArgumentException(

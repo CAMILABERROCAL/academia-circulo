@@ -43,6 +43,7 @@ type Matricula = {
 type Props = {
   alumno: Alumno
   onCerrar: () => void
+  movimiento?: { matriculaAnteriorId: string; accion: 'CAMBIO' | 'CONTINUIDAD'; motivo: string }
 }
 
 const DIAS = [
@@ -70,7 +71,7 @@ function mensajeError(fallo: unknown) {
     : 'No se pudo completar la operación.'
 }
 
-export default function RegistrarMatricula({ alumno, onCerrar }: Props) {
+export default function RegistrarMatricula({ alumno, onCerrar, movimiento }: Props) {
   const dialogo = useRef<HTMLDialogElement>(null)
   const enviando = useRef(false)
 
@@ -78,6 +79,8 @@ export default function RegistrarMatricula({ alumno, onCerrar }: Props) {
   const [cicloId, setCicloId] = useState('')
   const [turnos, setTurnos] = useState<Turno[]>([])
   const [turnoId, setTurnoId] = useState('')
+  const [becaTipo, setBecaTipo] = useState('NINGUNA')
+  const [becaPorcentaje, setBecaPorcentaje] = useState(25)
 
   const [cargandoCiclos, setCargandoCiclos] = useState(true)
   const [cargandoTurnos, setCargandoTurnos] = useState(false)
@@ -233,14 +236,17 @@ export default function RegistrarMatricula({ alumno, onCerrar }: Props) {
 
     try {
       const creada = await enviar<Matricula>(
-        '/api/secretaria/matriculas',
+        movimiento ? `/api/secretaria/estudiantes/${alumno.estudianteId}/movimientos-matricula` : '/api/secretaria/matriculas',
         {
+          ...movimiento,
           estudianteId: alumno.estudianteId,
           cicloId: ciclo.cicloId,
           turnoId: turno.turnoId,
+          ...(movimiento ? {} : { beca: { tipo: becaTipo, porcentaje: becaTipo === 'NINGUNA' ? 0 : becaPorcentaje } }),
         },
       )
 
+      if (movimiento) { onCerrar(); return }
       setMatricula(creada)
     } catch (fallo) {
       if (!(fallo instanceof ErrorApi) || fallo.estado >= 500) {
@@ -271,7 +277,7 @@ export default function RegistrarMatricula({ alumno, onCerrar }: Props) {
         <div>
           <p className="fe-antetitulo">SECRETARÍA</p>
           <h2 id="rm-titulo">
-            {matricula ? 'Matrícula registrada' : 'Matricular alumno'}
+            {matricula ? 'Matrícula registrada' : movimiento?.accion === 'CAMBIO' ? 'Cambiar de ciclo' : movimiento ? 'Continuar en nuevo ciclo' : 'Matricular alumno'}
           </h2>
         </div>
 
@@ -450,6 +456,11 @@ export default function RegistrarMatricula({ alumno, onCerrar }: Props) {
                 </div>
               </section>
             )}
+            {!movimiento && <fieldset className="pagos-form"><legend>Beca de la matrícula</legend>
+              <label>Tipo<select value={becaTipo} onChange={e => setBecaTipo(e.target.value)}><option value="NINGUNA">Sin beca</option><option value="ECONOMICA">Situación económica · todo el ciclo</option><option value="RENDIMIENTO">Rendimiento · mes actual</option></select></label>
+              {becaTipo !== 'NINGUNA' && <label>Descuento<select value={becaPorcentaje} onChange={e => setBecaPorcentaje(Number(e.target.value))}><option value={25}>Cuarto de beca · 25 %</option><option value={50}>Media beca · 50 %</option></select></label>}
+              <p>No se cobra matrícula. La mensualidad se genera según la tarifa vigente; el ajuste proporcional del primer mes se realiza desde Mensualidades y pagos.</p>
+            </fieldset>}
           </form>
         )}
       </div>
