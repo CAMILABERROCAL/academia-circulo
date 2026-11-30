@@ -2,7 +2,6 @@ package com.academiacirculo.academia.apoderados.controller;
 
 import java.util.List;
 import java.util.UUID;
-import java.util.List;
 import com.academiacirculo.academia.asistencia.AsistenciaService;
 
 import org.springframework.http.CacheControl;
@@ -29,9 +28,11 @@ public class ApoderadoController {
     private final AsistenciaService asistenciaService;
 
     public ApoderadoController(
-            AlumnoVinculadoRepository alumnoVinculadoRepository) {
+            AlumnoVinculadoRepository alumnoVinculadoRepository,
+            AsistenciaService asistenciaService) {
 
         this.alumnoVinculadoRepository = alumnoVinculadoRepository;
+        this.asistenciaService = asistenciaService;
     }
 
     @GetMapping("/hijos")
