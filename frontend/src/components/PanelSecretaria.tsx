@@ -232,7 +232,7 @@ const [seccion, setSeccion] =
           <button type="button" className={`ps-menu-opcion ${seccion === 'notas' ? 'ps-menu-activo' : ''}`} aria-current={seccion === 'notas' ? 'page' : undefined} onClick={() => setSeccion('notas')}>
             <span aria-hidden="true">✎</span>Notas semanales
           </button>
-          <button type="button" className={`ps-menu-opcion ${seccion === 'asistencia' ? 'ps-menu-activo' : ''}` aria-current={seccion === 'asistencia' ? 'page' : undefined} onClick={() => setSeccion('asistencia')}>
+          <button type="button" className={`ps-menu-opcion ${seccion === 'asistencia' ? 'ps-menu-activo' : ''}`} aria-current={seccion === 'asistencia' ? 'page' : undefined} onClick={() => setSeccion('asistencia')}>
             <span aria-hidden="true">◷</span>Asistencia
           </button>
 
