@@ -24,7 +24,7 @@ import jakarta.validation.constraints.NotNull;
 
 @RestController
 @RequestMapping("/api/secretaria/notas")
-@PreAuthorize("hasAuthority('ROLE_SECRETARIA')")
+@PreAuthorize("hasAuthority('ROLE_SECRETARIA') and hasAuthority('NOTAS_EDITAR')")
 public class NotasSecretariaController {
 
     private final NotasService notasService;
