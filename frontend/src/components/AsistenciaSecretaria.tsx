@@ -132,7 +132,7 @@ export default function AsistenciaSecretaria() {
               <td>{r.estado === 'TARDANZA' ? 'Tardanza' : r.estado === 'FALTA' ? 'Falta' : 'Puntual'}</td>
               <td>{r.justificada ? <span className="as-revision-ok">Justificada</span> : r.motivoRevision ? 'Corregida' : '—'}{r.motivoRevision && <small title={r.motivoRevision}>{r.motivoRevision}</small>}</td>
               <td><div className="as-acciones-revision">
-                {r.estado === 'TARDANZA' && !r.justificada && <button className="ps-boton-secundario" type="button" onClick={() => abrirRevision(r, 'justificar')}>Justificar</button>}
+                {(r.estado === 'TARDANZA' || r.estado === 'FALTA') && !r.justificada && <button className="ps-boton-secundario" type="button" onClick={() => abrirRevision(r, 'justificar')}>{r.estado === 'FALTA' ? 'Justificar falta' : 'Justificar tardanza'}</button>}
                 {r.entradaEn && <button className="ps-boton-secundario" type="button" onClick={() => abrirRevision(r, 'corregir')}>Corregir estado</button>}
               </div></td>
             </tr>)}</tbody>

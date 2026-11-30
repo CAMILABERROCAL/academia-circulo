@@ -127,12 +127,14 @@ public class AsistenciaService {
         if (!a.habilitado()) throw new ConflictoDeDatosException("El alumno, su cuenta, ciclo y turno deben estar habilitados.");
         LocalDate fecha = ahora.atZone(LIMA).toLocalDate();
         if (fecha.isBefore(a.inicio()) || fecha.isAfter(a.fin())) throw new ConflictoDeDatosException("La fecha está fuera del periodo del ciclo.");
-        var existentes = jdbc.queryForList("SELECT id, salida_en FROM asistencias_acceso WHERE matricula_id=? AND fecha=?", a.matricula(), fecha);
+        var existentes = jdbc.queryForList("SELECT id, salida_en, estado FROM asistencias_acceso WHERE matricula_id=? AND fecha=?", a.matricula(), fecha);
         UUID id;
         String mensaje;
         if ("ENTRADA".equals(tipo)) {
             control.validarEntrada(a.estudiante());
             if (!existentes.isEmpty()) {
+                if ("FALTA".equals(existentes.getFirst().get("estado")))
+                    throw new ConflictoDeDatosException("La fecha figura como falta. Secretaría debe revisar el registro antes de cualquier cambio.");
                 id = (UUID) existentes.getFirst().get("id");
                 mensaje = "La entrada ya estaba registrada. No se duplicó.";
             } else {
@@ -169,7 +171,42 @@ public class AsistenciaService {
         YearMonth periodo;
         try { periodo = YearMonth.parse(mes); }
         catch (RuntimeException ex) { throw new IllegalArgumentException("El mes debe tener el formato AAAA-MM."); }
+        registrarFaltasCerradas(periodo);
         return consultar("a.fecha>=? AND a.fecha<?", periodo.atDay(1), periodo.plusMonths(1).atDay(1));
+    }
+
+    private void registrarFaltasCerradas(YearMonth periodo) {
+        LocalDate hoy = LocalDate.now(LIMA);
+        LocalDate inicio = periodo.atDay(1);
+        LocalDate fin = periodo.atEndOfMonth().isAfter(hoy) ? hoy : periodo.atEndOfMonth();
+        if (fin.isBefore(inicio)) return;
+        jdbc.update("""
+            INSERT INTO asistencias_acceso(matricula_id, fecha, entrada_en, entrada_por, hora_programada,
+                estado, metodo_entrada)
+            SELECT m.id, calendario.dia::date, NULL, NULL, h.hora_entrada, 'FALTA', NULL
+            FROM matriculas m
+            JOIN ciclos c ON c.id=m.ciclo_id
+            JOIN horarios_turno h ON h.turno_id=m.turno_id
+            CROSS JOIN LATERAL generate_series(
+                GREATEST(c.fecha_inicio, ?::date)::timestamp,
+                LEAST(c.fecha_fin, ?::date)::timestamp,
+                INTERVAL '1 day'
+            ) AS calendario(dia)
+            WHERE m.estado IN ('ACTIVA','FINALIZADA','RETIRADA')
+              AND m.fecha_matricula <= calendario.dia::date
+              AND (m.cerrada_en IS NULL OR calendario.dia::date <= m.cerrada_en::date)
+              AND EXTRACT(ISODOW FROM calendario.dia)=h.dia_semana
+              AND (
+                calendario.dia::date < ?::date
+                OR (calendario.dia::date = ?::date
+                    AND timezone('America/Lima', CURRENT_TIMESTAMP)::time >= h.hora_salida)
+              )
+              AND NOT EXISTS (
+                SELECT 1 FROM asistencias_acceso aa
+                WHERE aa.matricula_id=m.id AND aa.fecha=calendario.dia::date
+              )
+            ON CONFLICT (matricula_id, fecha) DO NOTHING
+            """, inicio, fin, hoy, hoy);
     }
 
     @Transactional
@@ -180,8 +217,8 @@ public class AsistenciaService {
             """, (rs,n) -> rs.getString("estado"), asistenciaId);
         if (filas.isEmpty()) throw new ConflictoDeDatosException("No se encontró el registro de asistencia.");
         String estado = filas.getFirst();
-        if (!"TARDANZA".equals(estado))
-            throw new ConflictoDeDatosException("Solo se puede justificar una tardanza registrada. Las faltas se habilitarán con el registro automático de inasistencias.");
+        if (!Set.of("TARDANZA", "FALTA").contains(estado))
+            throw new ConflictoDeDatosException("Solo se puede justificar una tardanza o falta registrada.");
         jdbc.update("""
             INSERT INTO asistencia_historial_cambios(asistencia_id, accion, estado_anterior, estado_nuevo, motivo, responsable_id)
             VALUES (?, 'JUSTIFICACION', ?, ?, ?, ?)
@@ -245,7 +282,7 @@ public class AsistenciaService {
             WHERE """ + " " + condicion + " ORDER BY a.entrada_en DESC LIMIT 500", (rs,n) -> new Registro(
                 rs.getObject("id", UUID.class), rs.getString("codigo_estudiante"), rs.getString("alumno"),
                 rs.getString("ciclo"), rs.getString("turno"), rs.getObject("fecha", LocalDate.class),
-                rs.getTimestamp("entrada_en").toInstant(),
+                rs.getTimestamp("entrada_en") == null ? null : rs.getTimestamp("entrada_en").toInstant(),
                 rs.getTimestamp("salida_en") == null ? null : rs.getTimestamp("salida_en").toInstant(), rs.getString("estado"),
                 rs.getString("metodo_entrada"), rs.getString("metodo_salida"),
                 rs.getBoolean("justificada"), rs.getString("motivo_revision")), valores);

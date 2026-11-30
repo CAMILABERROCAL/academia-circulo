@@ -33,7 +33,7 @@ class AsistenciaIntegrationTests {
         jdbc.update("INSERT INTO ciclos(id,codigo,nombre,fecha_inicio,fecha_fin,duracion_meses,estado) VALUES (?,?,?, ?,?,1,'ACTIVO')", ciclo,ciclo.toString().substring(0,8),"Ciclo prueba",hoy.minusDays(1),hoy.plusDays(1));
         jdbc.update("INSERT INTO turnos_ciclo(id,ciclo_id,codigo,nombre) VALUES (?,?,'PRUEBA','Turno prueba')",turno,ciclo);
         jdbc.update("INSERT INTO horarios_turno(turno_id,dia_semana,hora_entrada,hora_salida) VALUES (?,?,'00:00','23:59:59')",turno,hoy.getDayOfWeek().getValue());
-        jdbc.update("INSERT INTO matriculas(id,codigo,estudiante_id,ciclo_id,turno_id,estado) VALUES (?,?,?,?,?,'ACTIVA')",matricula,matricula.toString(),estudiante,ciclo,turno);
+        jdbc.update("INSERT INTO matriculas(id,codigo,estudiante_id,ciclo_id,turno_id,estado,fecha_matricula) VALUES (?,?,?,?,?,'ACTIVA',?)",matricula,matricula.toString(),estudiante,ciclo,turno,hoy);
     }
     UUID crearUsuario(String rol) {
         UUID id=UUID.randomUUID();
@@ -81,6 +81,18 @@ class AsistenciaIntegrationTests {
         assertEquals("MANUAL", marcado.registro().metodoEntrada());
         assertNull(marcado.registro().metodoSalida());
         assertEquals("MANUAL", jdbc.queryForObject("SELECT metodo_entrada FROM asistencias_acceso WHERE matricula_id=?", String.class, matricula));
+    }
+    @Test void generaFaltaAlCerrarHorarioYPermiteJustificarla() {
+        LocalDate ayer=LocalDate.now(lima).minusDays(1);
+        jdbc.update("UPDATE matriculas SET fecha_matricula=? WHERE id=?",ayer,matricula);
+        jdbc.update("INSERT INTO horarios_turno(turno_id,dia_semana,hora_entrada,hora_salida) VALUES (?,?, '08:00','13:00')",turno,ayer.getDayOfWeek().getValue());
+        var lista=service.consultarSecretaria(ayer.toString().substring(0,7));
+        var falta=lista.stream().filter(r->r.fecha().equals(ayer)).findFirst().orElseThrow();
+        assertEquals("FALTA",falta.estado());
+        assertNull(falta.entradaEn());
+        var justificada=service.justificar(falta.id(),"Motivo de salud informado a secretaría",portero);
+        assertTrue(justificada.justificada());
+        assertEquals("Motivo de salud informado a secretaría",justificada.motivoRevision());
     }
     @Test void secretariaPuedeJustificarYCorregirConHistorial() {
         UUID secretaria=crearUsuario("ROLE_SECRETARIA");
