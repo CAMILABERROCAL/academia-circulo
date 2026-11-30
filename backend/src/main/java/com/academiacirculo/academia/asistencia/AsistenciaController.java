@@ -19,6 +19,31 @@ public class AsistenciaController {
             @NotBlank @Pattern(regexp="ENTRADA|SALIDA") String tipo) {}
     public record SolicitudManual(@jakarta.validation.constraints.NotNull java.util.UUID estudianteId,
             @NotBlank @Pattern(regexp="ENTRADA|SALIDA") String tipo) {}
+    public record SolicitudRevision(@NotBlank @jakarta.validation.constraints.Size(min=5,max=500) String motivo) {}
+    public record SolicitudCorreccion(@NotBlank @Pattern(regexp="PUNTUAL|TARDANZA") String estado,
+            @NotBlank @jakarta.validation.constraints.Size(min=5,max=500) String motivo) {}
+
+    @GetMapping("/api/secretaria/asistencias")
+    @PreAuthorize("hasAuthority('ROLE_SECRETARIA')")
+    public ResponseEntity<List<AsistenciaService.Registro>> consultarSecretaria(@RequestParam String mes) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.consultarSecretaria(mes));
+    }
+
+    @PostMapping("/api/secretaria/asistencias/{id}/justificacion")
+    @PreAuthorize("hasAuthority('ROLE_SECRETARIA')")
+    public ResponseEntity<AsistenciaService.Registro> justificar(@PathVariable java.util.UUID id,
+            @Valid @RequestBody SolicitudRevision solicitud, @AuthenticationPrincipal UsuarioPrincipal usuario) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+            .body(service.justificar(id, solicitud.motivo(), usuario.getUsuarioId()));
+    }
+
+    @PutMapping("/api/secretaria/asistencias/{id}/correccion")
+    @PreAuthorize("hasAuthority('ROLE_SECRETARIA')")
+    public ResponseEntity<AsistenciaService.Registro> corregir(@PathVariable java.util.UUID id,
+            @Valid @RequestBody SolicitudCorreccion solicitud, @AuthenticationPrincipal UsuarioPrincipal usuario) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+            .body(service.corregir(id, solicitud.estado(), solicitud.motivo(), usuario.getUsuarioId()));
+    }
 
     @PostMapping("/api/estudiante/mi-qr")
     @PreAuthorize("hasAuthority('ROLE_ESTUDIANTE')")

@@ -45,6 +45,7 @@ class AsistenciaIntegrationTests {
         limpiarFinanzas();
         jdbc.update("DELETE FROM movimientos_matricula WHERE estudiante_id=?",estudiante);
         jdbc.update("DELETE FROM matriculas WHERE estudiante_id=? AND id<>?",estudiante,matricula);
+        jdbc.update("DELETE FROM asistencia_historial_cambios WHERE asistencia_id IN (SELECT id FROM asistencias_acceso WHERE matricula_id=?)",matricula);
         jdbc.update("DELETE FROM asistencias_acceso WHERE matricula_id=?",matricula);
         jdbc.update("DELETE FROM credenciales_qr_acceso WHERE estudiante_id=?",estudiante);
         jdbc.update("DELETE FROM matriculas WHERE id=?",matricula);
@@ -80,6 +81,24 @@ class AsistenciaIntegrationTests {
         assertEquals("MANUAL", marcado.registro().metodoEntrada());
         assertNull(marcado.registro().metodoSalida());
         assertEquals("MANUAL", jdbc.queryForObject("SELECT metodo_entrada FROM asistencias_acceso WHERE matricula_id=?", String.class, matricula));
+    }
+    @Test void secretariaPuedeJustificarYCorregirConHistorial() {
+        UUID secretaria=crearUsuario("ROLE_SECRETARIA");
+        try {
+            var qr=service.generar(usuario);
+            var entrada=service.marcar(qr.contenido(),"ENTRADA",portero).registro();
+            jdbc.update("UPDATE asistencias_acceso SET estado='TARDANZA' WHERE id=?",entrada.id());
+            var justificada=service.justificar(entrada.id(),"Incidencia comunicada por la familia",secretaria);
+            assertTrue(justificada.justificada());
+            assertEquals("Incidencia comunicada por la familia",justificada.motivoRevision());
+            var corregida=service.corregir(entrada.id(),"PUNTUAL","Horario excepcional autorizado",secretaria);
+            assertEquals("PUNTUAL",corregida.estado());
+            assertFalse(corregida.justificada());
+            assertEquals(2,jdbc.queryForObject("SELECT COUNT(*) FROM asistencia_historial_cambios WHERE asistencia_id=?",Integer.class,entrada.id()));
+            assertEquals(1,service.consultarSecretaria(LocalDate.now(lima).toString().substring(0,7)).size());
+        } finally {
+            jdbc.update("DELETE FROM usuarios WHERE id=?",secretaria);
+        }
     }
     @Test void dosCamarasNoDuplicanEntrada() {
         var qr=service.generar(usuario);

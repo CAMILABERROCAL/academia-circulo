@@ -20,7 +20,7 @@ public class AsistenciaService {
     public record Qr(String contenido, Instant expiraEn) {}
     public record Registro(UUID id, String codigo, String alumno, String ciclo, String turno,
             LocalDate fecha, Instant entradaEn, Instant salidaEn, String estado,
-            String metodoEntrada, String metodoSalida) {}
+            String metodoEntrada, String metodoSalida, boolean justificada, String motivoRevision) {}
     public record AlumnoPortero(UUID estudianteId, String codigo, String alumno, String ciclo, String turno) {}
     public record Marcacion(String mensaje, Registro registro) {}
     private record Acceso(UUID estudiante, UUID matricula, UUID turno, Instant expira,
@@ -165,6 +165,65 @@ public class AsistenciaService {
     }
 
     @Transactional(readOnly=true)
+    public List<Registro> consultarSecretaria(String mes) {
+        YearMonth periodo;
+        try { periodo = YearMonth.parse(mes); }
+        catch (RuntimeException ex) { throw new IllegalArgumentException("El mes debe tener el formato AAAA-MM."); }
+        return consultar("a.fecha>=? AND a.fecha<?", periodo.atDay(1), periodo.plusMonths(1).atDay(1));
+    }
+
+    @Transactional
+    public Registro justificar(UUID asistenciaId, String motivo, UUID responsable) {
+        String razon = validarMotivo(motivo);
+        var filas = jdbc.query("""
+            SELECT estado FROM asistencias_acceso WHERE id=? FOR UPDATE
+            """, (rs,n) -> rs.getString("estado"), asistenciaId);
+        if (filas.isEmpty()) throw new ConflictoDeDatosException("No se encontró el registro de asistencia.");
+        String estado = filas.getFirst();
+        if (!"TARDANZA".equals(estado))
+            throw new ConflictoDeDatosException("Solo se puede justificar una tardanza registrada. Las faltas se habilitarán con el registro automático de inasistencias.");
+        jdbc.update("""
+            INSERT INTO asistencia_historial_cambios(asistencia_id, accion, estado_anterior, estado_nuevo, motivo, responsable_id)
+            VALUES (?, 'JUSTIFICACION', ?, ?, ?, ?)
+            """, asistenciaId, estado, estado, razon, responsable);
+        jdbc.update("""
+            UPDATE asistencias_acceso SET justificada=true, motivo_revision=?, revision_por=?, revision_en=CURRENT_TIMESTAMP
+            WHERE id=?
+            """, razon, responsable, asistenciaId);
+        return consultar("a.id=?", asistenciaId).getFirst();
+    }
+
+    @Transactional
+    public Registro corregir(UUID asistenciaId, String nuevoEstado, String motivo, UUID responsable) {
+        String razon = validarMotivo(motivo);
+        if (!Set.of("PUNTUAL", "TARDANZA").contains(nuevoEstado))
+            throw new IllegalArgumentException("El estado corregido debe ser PUNTUAL o TARDANZA.");
+        var filas = jdbc.query("""
+            SELECT estado FROM asistencias_acceso WHERE id=? AND entrada_en IS NOT NULL FOR UPDATE
+            """, (rs,n) -> rs.getString("estado"), asistenciaId);
+        if (filas.isEmpty()) throw new ConflictoDeDatosException("No se encontró una marcación de entrada para corregir.");
+        String anterior = filas.getFirst();
+        if (anterior.equals(nuevoEstado))
+            throw new ConflictoDeDatosException("El registro ya tiene ese estado. No se realizó ningún cambio.");
+        jdbc.update("""
+            INSERT INTO asistencia_historial_cambios(asistencia_id, accion, estado_anterior, estado_nuevo, motivo, responsable_id)
+            VALUES (?, 'CORRECCION', ?, ?, ?, ?)
+            """, asistenciaId, anterior, nuevoEstado, razon, responsable);
+        jdbc.update("""
+            UPDATE asistencias_acceso SET estado=?, justificada=false, motivo_revision=?, revision_por=?, revision_en=CURRENT_TIMESTAMP
+            WHERE id=?
+            """, nuevoEstado, razon, responsable, asistenciaId);
+        return consultar("a.id=?", asistenciaId).getFirst();
+    }
+
+    private String validarMotivo(String motivo) {
+        String razon = motivo == null ? "" : motivo.trim();
+        if (razon.length() < 5 || razon.length() > 500)
+            throw new IllegalArgumentException("El motivo debe tener entre 5 y 500 caracteres.");
+        return razon;
+    }
+
+    @Transactional(readOnly=true)
     public List<Registro> hoy() {
         return consultar("a.fecha=?", LocalDate.now(LIMA));
     }
@@ -179,7 +238,7 @@ public class AsistenciaService {
         return jdbc.query("""
             SELECT a.id, e.codigo_estudiante, u.nombres || ' ' || u.apellidos alumno,
                 c.nombre ciclo, t.nombre turno, a.fecha, a.entrada_en, a.salida_en, a.estado,
-                a.metodo_entrada, a.metodo_salida
+                a.metodo_entrada, a.metodo_salida, a.justificada, a.motivo_revision
             FROM asistencias_acceso a JOIN matriculas m ON m.id=a.matricula_id
             JOIN estudiantes e ON e.id=m.estudiante_id JOIN usuarios u ON u.id=e.usuario_id
             JOIN ciclos c ON c.id=m.ciclo_id JOIN turnos_ciclo t ON t.id=m.turno_id
@@ -188,7 +247,8 @@ public class AsistenciaService {
                 rs.getString("ciclo"), rs.getString("turno"), rs.getObject("fecha", LocalDate.class),
                 rs.getTimestamp("entrada_en").toInstant(),
                 rs.getTimestamp("salida_en") == null ? null : rs.getTimestamp("salida_en").toInstant(), rs.getString("estado"),
-                rs.getString("metodo_entrada"), rs.getString("metodo_salida")), valores);
+                rs.getString("metodo_entrada"), rs.getString("metodo_salida"),
+                rs.getBoolean("justificada"), rs.getString("motivo_revision")), valores);
     }
     static String hash(String token) {
         try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8))); }
