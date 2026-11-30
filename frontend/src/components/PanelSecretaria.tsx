@@ -12,6 +12,7 @@ import GestionCiclos from './GestionCiclos'
 import RegistrarMatricula from './RegistrarMatricula'
 import InicioSecretaria from './InicioSecretaria'
 import AsistenciaSecretaria from './AsistenciaSecretaria'
+import NotasSecretaria from './NotasSecretaria'
 
 
 type EstudianteResumen = {
@@ -59,7 +60,7 @@ export default function PanelSecretaria({
 const [alumnoParaMatricular, setAlumnoParaMatricular] =
   useState<EstudianteResumen | null>(null)
 const [seccion, setSeccion] =
-  useState<'inicio' | 'alumnos' | 'apoderados' | 'ciclos' | 'pagos' | 'asistencia'>('inicio')
+  useState<'inicio' | 'alumnos' | 'apoderados' | 'ciclos' | 'pagos' | 'asistencia' | 'notas'>('inicio')
 
   useEffect(() => {
     const controlador = new AbortController()
@@ -228,7 +229,10 @@ const [seccion, setSeccion] =
           </button>
 
           <button type="button" className={`ps-menu-opcion ${seccion === 'pagos' ? 'ps-menu-activo' : ''}`} onClick={() => setSeccion('pagos')}>S/ Mensualidades y pagos</button>
-          <button type="button" className={`ps-menu-opcion ${seccion === 'asistencia' ? 'ps-menu-activo' : ''}`} aria-current={seccion === 'asistencia' ? 'page' : undefined} onClick={() => setSeccion('asistencia')}>
+          <button type="button" className={`ps-menu-opcion ${seccion === 'notas' ? 'ps-menu-activo' : ''}`} aria-current={seccion === 'notas' ? 'page' : undefined} onClick={() => setSeccion('notas')}>
+            <span aria-hidden="true">✎</span>Notas semanales
+          </button>
+          <button type="button" className={`ps-menu-opcion ${seccion === 'asistencia' ? 'ps-menu-activo' : ''}` aria-current={seccion === 'asistencia' ? 'page' : undefined} onClick={() => setSeccion('asistencia')}>
             <span aria-hidden="true">◷</span>Asistencia
           </button>
 
@@ -263,6 +267,7 @@ const [seccion, setSeccion] =
 
         {seccion === 'pagos' && <main className="ps-contenido"><Pagos /></main>}
         <main className="ps-contenido" hidden={seccion !== 'asistencia'}><AsistenciaSecretaria /></main>
+        <main className="ps-contenido" hidden={seccion !== 'notas'}><NotasSecretaria /></main>
         {seccion === 'inicio' && (
   <main className="ps-contenido" id="inicio-secretaria">
     {errorSesion && (
