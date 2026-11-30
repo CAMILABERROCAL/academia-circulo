@@ -18,7 +18,7 @@ type AlumnoNota = {
 }
 
 type Publicacion = {
-  publicacionId: string
+  publicacionId: string | null
   cicloId: string
   semana: number
   estado: 'BORRADOR' | 'PUBLICADA'
