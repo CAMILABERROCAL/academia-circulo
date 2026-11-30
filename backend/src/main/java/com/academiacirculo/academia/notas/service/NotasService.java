@@ -27,13 +27,22 @@ public class NotasService {
         this.repository = repository;
     }
 
-    @Transactional
-    public PublicacionResponse obtenerBorrador(UUID cicloId, int semana, UUID usuarioId) {
+    @Transactional(readOnly = true)
+    public PublicacionResponse obtenerBorrador(UUID cicloId, int semana) {
         validarSemana(semana);
         validarCiclo(cicloId);
-        repository.crearBorradorSiNoExiste(cicloId, semana, usuarioId);
-        PublicacionFila publicacion = bloquear(cicloId, semana);
-        return construirRespuesta(publicacion);
+        return repository.buscarPublicacion(cicloId, semana)
+                .map(this::construirRespuesta)
+                .orElseGet(() -> new PublicacionResponse(
+                        null,
+                        cicloId,
+                        repository.buscarNombreCiclo(cicloId),
+                        semana,
+                        "BORRADOR",
+                        null,
+                        repository.listarAlumnosActivos(cicloId).stream()
+                                .map(alumno -> mapearAlumno(alumno, false))
+                                .toList()));
     }
 
     @Transactional
