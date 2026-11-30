@@ -49,6 +49,16 @@ public class NotasRepository {
                 : Optional.empty(), cicloId, semana);
     }
 
+    public void bloquearMatriculasActivas(UUID cicloId) {
+        jdbcTemplate.query("""
+                SELECT id
+                FROM matriculas
+                WHERE ciclo_id = ? AND estado = 'ACTIVA'
+                ORDER BY id
+                FOR UPDATE
+                """, (rs, fila) -> rs.getObject("id", UUID.class), cicloId);
+    }
+
     public List<AlumnoFila> listarAlumnosActivos(UUID cicloId) {
         return jdbcTemplate.query("""
                 SELECT m.id AS matricula_id,
@@ -80,8 +90,9 @@ public class NotasRepository {
                        u.nombres,
                        u.apellidos,
                        n.nota,
-                       CASE WHEN n.nota IS NULL THEN NULL
-                            ELSE RANK() OVER (ORDER BY n.nota DESC)
+                       CASE WHEN p.estado = 'PUBLICADA' AND n.nota IS NOT NULL
+                            THEN RANK() OVER (ORDER BY n.nota DESC)
+                            ELSE NULL
                        END AS puesto
                 FROM publicaciones_notas p
                 LEFT JOIN matriculas m
