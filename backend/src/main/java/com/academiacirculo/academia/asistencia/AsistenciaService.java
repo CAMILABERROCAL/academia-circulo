@@ -169,9 +169,13 @@ public class AsistenciaService {
         return consultar("a.fecha=?", LocalDate.now(LIMA));
     }
     @Transactional(readOnly=true)
-    public List<Registro> propias(UUID usuario) { return consultar("u.id=?", usuario); }
+    public List<Registro> propias(UUID usuario) {
+        LocalDate inicioMes = LocalDate.now(LIMA).withDayOfMonth(1);
+        return consultar("u.id=? AND a.fecha>=? AND a.fecha<?",
+            usuario, inicioMes, inicioMes.plusMonths(1));
+    }
 
-    private List<Registro> consultar(String condicion, Object valor) {
+    private List<Registro> consultar(String condicion, Object... valores) {
         return jdbc.query("""
             SELECT a.id, e.codigo_estudiante, u.nombres || ' ' || u.apellidos alumno,
                 c.nombre ciclo, t.nombre turno, a.fecha, a.entrada_en, a.salida_en, a.estado,
@@ -184,7 +188,7 @@ public class AsistenciaService {
                 rs.getString("ciclo"), rs.getString("turno"), rs.getObject("fecha", LocalDate.class),
                 rs.getTimestamp("entrada_en").toInstant(),
                 rs.getTimestamp("salida_en") == null ? null : rs.getTimestamp("salida_en").toInstant(), rs.getString("estado"),
-                rs.getString("metodo_entrada"), rs.getString("metodo_salida")), valor);
+                rs.getString("metodo_entrada"), rs.getString("metodo_salida")), valores);
     }
     static String hash(String token) {
         try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8))); }
