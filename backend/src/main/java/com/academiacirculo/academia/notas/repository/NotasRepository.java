@@ -161,6 +161,23 @@ public class NotasRepository {
         }
     }
 
+    public void eliminarNotasDeMatriculasNoActivas(UUID publicacionId) {
+        jdbcTemplate.update("""
+                DELETE FROM notas_semanales n
+                USING publicaciones_notas p
+                WHERE n.publicacion_id = p.id
+                  AND p.id = ?
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM matriculas m
+                      WHERE m.id = n.matricula_id
+                        AND m.estudiante_id = n.estudiante_id
+                        AND m.ciclo_id = p.ciclo_id
+                        AND m.estado = 'ACTIVA'
+                  )
+                """, publicacionId);
+    }
+
     public int contarNotasFaltantes(UUID publicacionId) {
         Integer faltantes = jdbcTemplate.queryForObject("""
                 SELECT COUNT(*)
