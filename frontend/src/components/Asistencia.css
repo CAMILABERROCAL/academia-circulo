@@ -2,3 +2,16 @@
 .as-personal{border:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}.as-personal label{display:grid;gap:8px}.as-personal input,.as-personal select{font:inherit;border:1px solid #9eafc0;border-radius:8px;padding:10px;width:100%;box-sizing:border-box}.as-personal p{grid-column:1/-1}
 .as-personal input{min-width:240px}.as-alumno-encontrado{display:grid;gap:8px;margin-top:18px;padding:16px;border:1px solid #b8cbe0;border-radius:12px;background:#f5f9ff}.as-alumno-encontrado strong{color:#173d68}.as-alumno-encontrado span{color:#53667b}@media(max-width:600px){.as-controles label,.as-controles input{width:100%;box-sizing:border-box}.as-alumno-encontrado button{width:100%}}
 .as-controles input{font:inherit;border:1px solid #9eafc0;border-radius:8px;padding:12px;background:#fff;color:#17304e;min-width:240px}.as-controles label{display:grid;gap:8px}@media(max-width:600px){.as-controles input{min-width:0;width:100%}}
+
+.as-secretaria-filtros{display:flex;align-items:end;gap:12px;padding:0 24px 22px;flex-wrap:wrap}
+.as-secretaria-filtros label,.as-revision-form label{display:grid;gap:7px;color:#536b88;font-size:13px;font-weight:700}
+.as-secretaria-filtros input,.as-revision-form select,.as-revision-form textarea{min-height:42px;padding:9px 12px;border:1px solid #d5e1ef;border-radius:9px;background:#fff;color:#263f62;font:inherit}
+.as-secretaria-aviso{margin:0 24px 18px;padding:12px 15px;border:1px solid #b9dfca;border-radius:9px;background:#f0faf4;color:#22613c;font-size:13px}
+.as-revision-ok{color:#237346;font-weight:800}
+.as-acciones-revision{display:flex;gap:7px;flex-wrap:wrap}
+.as-acciones-revision button{white-space:nowrap}
+.as-revision-form{display:grid;gap:14px;padding:22px;margin-top:18px}
+.as-revision-form h2,.as-revision-form p{margin:0}
+.as-revision-form label textarea{width:100%;box-sizing:border-box;resize:vertical}
+.as-secretaria .ps-tabla td small{display:block;margin-top:4px;color:#7a8da7;font-size:11px;white-space:normal;max-width:220px}
+@media(max-width:650px){.as-secretaria-filtros{align-items:stretch;flex-direction:column}.as-secretaria-filtros input{width:100%;box-sizing:border-box}.as-acciones-revision{flex-direction:column}.as-acciones-revision button{width:100%}}

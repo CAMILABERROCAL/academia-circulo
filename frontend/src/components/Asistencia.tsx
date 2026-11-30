@@ -6,14 +6,14 @@ import type { Sesion } from '../lib/api'
 import './Asistencia.css'
 import './PanelSecretaria.css'
 
-type Registro = { id: string; codigo: string; alumno: string; ciclo: string; turno: string; fecha: string; entradaEn: string; salidaEn: string | null; estado: string; metodoEntrada?: string; metodoSalida?: string }
+type Registro = { id: string; codigo: string; alumno: string; ciclo: string; turno: string; fecha: string; entradaEn: string | null; salidaEn: string | null; estado: string; metodoEntrada?: string; metodoSalida?: string; justificada?: boolean; motivoRevision?: string | null }
 type AlumnoManual = { estudianteId: string; codigo: string; alumno: string; ciclo: string; turno: string }
 type Qr = { contenido: string; expiraEn: string | null }
 const mensaje = (e: unknown) => e instanceof Error ? e.message : 'No se pudo completar la operación.'
 const hora = (v: string | null) => v ? new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(new Date(v)) : '—'
 function Tabla({ registros }: { registros: Registro[] }) {
   return <div className="as-tabla"><table><caption>Últimos registros · Hora de Lima · Máximo 500</caption><thead><tr><th>Fecha</th><th>Alumno</th><th>Ciclo</th><th>Turno</th><th>Entrada</th><th>Salida</th><th>Estado</th></tr></thead><tbody>
-    {registros.map(r => <tr key={r.id}><td>{r.fecha.split('-').reverse().join('/')}</td><td><strong>{r.alumno}</strong><small>{r.codigo}</small></td><td>{r.ciclo}</td><td>{r.turno}</td><td>{hora(r.entradaEn)}{r.metodoEntrada === 'MANUAL' && <small>Registro manual</small>}</td><td>{hora(r.salidaEn)}{r.metodoSalida === 'MANUAL' && <small>Registro manual</small>}</td><td>{r.estado === 'TARDANZA' ? 'Tardanza' : 'Puntual'}</td></tr>)}
+    {registros.map(r => <tr key={r.id}><td>{r.fecha.split('-').reverse().join('/')}</td><td><strong>{r.alumno}</strong><small>{r.codigo}</small></td><td>{r.ciclo}</td><td>{r.turno}</td><td>{hora(r.entradaEn)}{r.metodoEntrada === 'MANUAL' && <small>Registro manual</small>}</td><td>{hora(r.salidaEn)}{r.metodoSalida === 'MANUAL' && <small>Registro manual</small>}</td><td>{r.estado === 'TARDANZA' ? (r.justificada ? 'Tardanza justificada' : 'Tardanza') : r.estado === 'FALTA' ? 'Falta' : 'Puntual'}</td></tr>)}
     {!registros.length && <tr><td colSpan={7}>Todavía no hay registros.</td></tr>}</tbody></table></div>
 }
 export function AsistenciaAlumno() {

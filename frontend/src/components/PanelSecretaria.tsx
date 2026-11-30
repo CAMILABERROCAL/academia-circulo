@@ -11,6 +11,7 @@ import ListadoApoderados from './ListadoApoderados'
 import GestionCiclos from './GestionCiclos'
 import RegistrarMatricula from './RegistrarMatricula'
 import InicioSecretaria from './InicioSecretaria'
+import AsistenciaSecretaria from './AsistenciaSecretaria'
 
 
 type EstudianteResumen = {
@@ -58,7 +59,7 @@ export default function PanelSecretaria({
 const [alumnoParaMatricular, setAlumnoParaMatricular] =
   useState<EstudianteResumen | null>(null)
 const [seccion, setSeccion] =
-  useState<'inicio' | 'alumnos' | 'apoderados' | 'ciclos' | 'pagos'>('inicio')
+  useState<'inicio' | 'alumnos' | 'apoderados' | 'ciclos' | 'pagos' | 'asistencia'>('inicio')
 
   useEffect(() => {
     const controlador = new AbortController()
@@ -227,6 +228,10 @@ const [seccion, setSeccion] =
           </button>
 
           <button type="button" className={`ps-menu-opcion ${seccion === 'pagos' ? 'ps-menu-activo' : ''}`} onClick={() => setSeccion('pagos')}>S/ Mensualidades y pagos</button>
+          <button type="button" className={`ps-menu-opcion ${seccion === 'asistencia' ? 'ps-menu-activo' : ''}`} aria-current={seccion === 'asistencia' ? 'page' : undefined} onClick={() => setSeccion('asistencia')}>
+            <span aria-hidden="true">◷</span>Asistencia
+          </button>
+
         </nav>
 
         <div className="ps-lateral-pie">
@@ -257,6 +262,7 @@ const [seccion, setSeccion] =
         </header>
 
         {seccion === 'pagos' && <main className="ps-contenido"><Pagos /></main>}
+        <main className="ps-contenido" hidden={seccion !== 'asistencia'}><AsistenciaSecretaria /></main>
         {seccion === 'inicio' && (
   <main className="ps-contenido" id="inicio-secretaria">
     {errorSesion && (
