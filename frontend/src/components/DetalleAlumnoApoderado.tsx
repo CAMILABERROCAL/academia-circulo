@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { consultar, ErrorApi } from '../lib/api'
 import './FichaEstudiante.css'
 import MatriculaAcademica from './MatriculaAcademica'
+import NotaActual from './NotaActual'
 
 type Alumno = {
   estudianteId: string
@@ -226,6 +227,7 @@ export default function DetalleAlumnoApoderado({
               key={`matricula-${estudianteId}-${intento}`}
               ruta={`/api/apoderado/hijos/${encodeURIComponent(estudianteId)}/matricula-activa`}
             />
+            <NotaActual ruta={`/api/apoderado/hijos/${encodeURIComponent(estudianteId)}/nota`} />
             <AsistenciaApoderado estudianteId={estudianteId} />
           </>
         ) : null}
