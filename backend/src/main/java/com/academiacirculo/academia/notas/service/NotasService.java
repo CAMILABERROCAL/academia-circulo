@@ -186,8 +186,8 @@ public class NotasService {
     }
 
     private void validarSemana(int semana) {
-        if (semana < 1 || semana > 60) {
-            throw new IllegalArgumentException("La semana debe estar entre 1 y 60.");
+        if (semana < 1) {
+            throw new IllegalArgumentException("La semana debe ser mayor que cero.");
         }
     }
 
