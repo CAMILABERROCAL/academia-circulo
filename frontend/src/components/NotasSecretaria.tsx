@@ -62,8 +62,9 @@ export default function NotasSecretaria() {
   }, [])
 
   useEffect(() => {
-    if (!cicloId || !Number.isInteger(Number(semana)) || Number(semana) < 1 || false) {
+    if (!cicloId || !Number.isInteger(Number(semana)) || Number(semana) < 1 ) {
       setPublicacion(null)
+      setCargando(false)
       return
     }
     const abort = new AbortController()
