@@ -65,3 +65,19 @@ jobs:
           DB_USERNAME: academia
           DB_PASSWORD: academia_test
         run: mvn --batch-mode --no-transfer-progress verify
+
+  docker-package:
+    name: Docker · paquete integrado
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+      - name: Configurar Docker Buildx
+        uses: docker/setup-buildx-action@v3
+      - name: Construir imagen completa
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          push: false
+          tags: academia-circulo:ci
