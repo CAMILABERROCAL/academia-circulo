@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import type { FormEvent } from 'react'
 import { consultar, ErrorApi } from '../lib/api'
 
 type Alumno = {
@@ -58,7 +59,7 @@ export default function AlumnosAdministrador() {
     return () => controlador.abort()
   }, [pagina, busqueda, intento])
 
-  function buscar(evento: React.FormEvent<HTMLFormElement>) {
+  function buscar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault()
     setPagina(0)
     setBusqueda(texto.trim())
