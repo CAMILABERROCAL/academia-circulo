@@ -176,7 +176,7 @@ export default function AsistenciaSecretaria({ administrador = false }: { admini
                   {historial.map(c => <tr key={c.id}><td>{new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', dateStyle: 'short', timeStyle: 'short' }).format(new Date(c.creadoEn))}</td><td>{c.accion === 'JUSTIFICACION' ? 'Justificación' : 'Corrección'}</td><td>{c.estadoAnterior}</td><td>{c.estadoNuevo}</td><td>{c.responsable}</td><td>{c.motivo}</td></tr>)}
                 </tbody></table></div>}
             </td></tr>}
-            </tr>)}</tbody>
+            )}</tbody>
           </table>
         </div>}
     </section>
