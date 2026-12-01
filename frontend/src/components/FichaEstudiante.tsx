@@ -1,3 +1,4 @@
+import QrSecretaria from './QrSecretaria'
 import RestablecerClave from './RestablecerClave'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -481,6 +482,7 @@ export default function FichaEstudiante({
 {ficha && !cargando && !errorCarga && !editando && (
   <>
     <RestablecerClave perfilId={estudianteId} tipo="estudiantes" />
+    <QrSecretaria estudianteId={estudianteId} />
     <MatriculaActual
       key={`matricula-${estudianteId}-${intento}`}
       estudianteId={estudianteId}

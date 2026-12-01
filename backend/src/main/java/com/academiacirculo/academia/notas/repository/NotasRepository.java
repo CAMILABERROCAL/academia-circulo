@@ -17,6 +17,8 @@ public class NotasRepository {
         this.jdbcTemplate = jdbcTemplate;
     }
 
+    public void bloquearGestionAcademica() { jdbcTemplate.queryForList("SELECT pg_advisory_xact_lock(20261202)"); }
+
     public boolean existeCiclo(UUID cicloId) {
         Boolean existe = jdbcTemplate.queryForObject(
                 "SELECT EXISTS (SELECT 1 FROM ciclos WHERE id = ?)",

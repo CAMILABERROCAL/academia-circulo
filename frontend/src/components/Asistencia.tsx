@@ -1,3 +1,4 @@
+import SolicitudesAsistencia from './SolicitudesAsistencia'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import QRCode from 'qrcode'
 import type { IScannerControls } from '@zxing/browser'
@@ -49,7 +50,7 @@ export function AsistenciaAlumno() {
       {qr && <p>QR personal activo · No tiene fecha de vencimiento.</p>}
       {imagen && <a className="ps-boton-secundario" href={imagen} download="academia-circulo-qr.png">Descargar QR para imprimir</a>}
     </div>
-    <h3>Mis entradas y salidas</h3><button className="ps-boton-secundario" onClick={() => { setError(''); void consultar<Registro[]>('/api/estudiante/mis-asistencias').then(setRegistros).catch(e => setError(mensaje(e))) }}>Actualizar asistencia</button><Tabla registros={registros} />
+    <h3>Mis entradas y salidas</h3><button className="ps-boton-secundario" onClick={() => { setError(''); void consultar<Registro[]>('/api/estudiante/mis-asistencias').then(setRegistros).catch(e => setError(mensaje(e))) }}>Actualizar asistencia</button><Tabla registros={registros} /><SolicitudesAsistencia registros={registros} />
   </section>
 }
 type Props = { sesion: Sesion; ocupado: boolean; errorSesion: string; onSalir: () => Promise<void> }

@@ -1,3 +1,4 @@
+import SolicitudesAsistencia from './SolicitudesAsistencia'
 import { useCallback, useEffect, useState } from 'react'
 import { consultar, enviar } from '../lib/api'
 
@@ -37,7 +38,7 @@ function horaLima(valor: string | null) {
 const errorTexto = (error: unknown) => error instanceof Error
   ? error.message : 'No se pudo completar la operación.'
 
-export default function AsistenciaSecretaria() {
+export default function AsistenciaSecretaria({ administrador = false }: { administrador?: boolean }) {
   const [mes, setMes] = useState(mesLima)
   const [registros, setRegistros] = useState<RegistroAsistencia[]>([])
   const [cargando, setCargando] = useState(true)
@@ -54,14 +55,14 @@ export default function AsistenciaSecretaria() {
     setError('')
     try {
       const datos = await consultar<RegistroAsistencia[]>(
-        `/api/secretaria/asistencias?mes=${encodeURIComponent(mes)}`, signal)
+        `/api/${administrador?'admin':'secretaria'}/asistencias?mes=${encodeURIComponent(mes)}`, signal)
       setRegistros(datos)
     } catch (e) {
       if (!signal?.aborted) setError(errorTexto(e))
     } finally {
       if (!signal?.aborted) setCargando(false)
     }
-  }, [mes])
+  }, [mes, administrador])
 
   useEffect(() => {
     const abort = new AbortController()
@@ -91,7 +92,7 @@ export default function AsistenciaSecretaria() {
         : { estado, motivo: motivo.trim() }
       await enviar<RegistroAsistencia>(ruta, datos, modo === 'justificar' ? 'POST' : 'PUT')
       setAviso(modo === 'justificar'
-        ? 'La tardanza quedó justificada y se conservó su registro original.'
+        ? 'La asistencia quedó justificada y se conservó su registro original.'
         : 'El estado fue corregido y el cambio quedó registrado en el historial.')
       setSeleccionado(null)
       setMotivo('')
@@ -107,7 +108,7 @@ export default function AsistenciaSecretaria() {
     <div className="ps-titulo">
       <p className="ps-antetitulo">CONTROL DE ASISTENCIA</p>
       <h1>Asistencia</h1>
-      <p>Consulta las marcaciones y registra justificaciones o correcciones con motivo y trazabilidad.</p>
+      <p>{administrador ? 'Consulta histórica de asistencia y exportación mensual.' : 'Consulta las marcaciones y registra justificaciones o correcciones con motivo y trazabilidad.'}</p>
     </div>
 
     <section className="ps-tarjeta as-seccion">
@@ -116,13 +117,14 @@ export default function AsistenciaSecretaria() {
         <input id="asistencia-mes" type="month" value={mes} onChange={e => setMes(e.target.value)} />
         <button className="ps-boton-secundario" type="button" onClick={() => void cargar()} disabled={cargando}>Actualizar</button>
       </div>
+      {administrador && <p><a href={`/api/admin/reportes/asistencia/excel?mes=${mes}`}>Descargar asistencia Excel</a> · <a href={`/api/admin/reportes/matriculas/excel?mes=${mes}`}>Descargar matrículas del mes Excel</a></p>}
       {error && <p className="ps-error" role="alert">{error}</p>}
       {aviso && <p className="as-secretaria-aviso" role="status">{aviso}</p>}
       {cargando ? <div className="ps-estado" role="status"><span className="ps-cargando" />Cargando asistencia…</div>
         : registros.length === 0 ? <div className="ps-estado"><strong>No hay marcaciones para este mes</strong><p>Los registros aparecerán aquí cuando existan datos de asistencia.</p></div>
         : <div className="ps-tabla-contenedor" role="region" aria-label="Asistencia mensual" tabIndex={0}>
           <table className="ps-tabla">
-            <thead><tr><th>Fecha</th><th>Alumno</th><th>Ciclo y turno</th><th>Entrada</th><th>Salida</th><th>Estado</th><th>Revisión</th><th>Acciones</th></tr></thead>
+            <thead><tr><th>Fecha</th><th>Alumno</th><th>Ciclo y turno</th><th>Entrada</th><th>Salida</th><th>Estado</th><th>Revisión</th>{!administrador && <th>Acciones</th>}</tr></thead>
             <tbody>{registros.map(r => <tr key={r.id}>
               <td>{r.fecha.split('-').reverse().join('/')}</td>
               <td><strong>{r.alumno}</strong><small>{r.codigo}</small></td>
@@ -131,17 +133,18 @@ export default function AsistenciaSecretaria() {
               <td>{horaLima(r.salidaEn)}{r.metodoSalida === 'MANUAL' && <small>Manual</small>}</td>
               <td>{r.estado === 'TARDANZA' ? 'Tardanza' : r.estado === 'FALTA' ? 'Falta' : 'Puntual'}</td>
               <td>{r.justificada ? <span className="as-revision-ok">Justificada</span> : r.motivoRevision ? 'Corregida' : '—'}{r.motivoRevision && <small title={r.motivoRevision}>{r.motivoRevision}</small>}</td>
-              <td><div className="as-acciones-revision">
+              {!administrador && <td><div className="as-acciones-revision">
                 {(r.estado === 'TARDANZA' || r.estado === 'FALTA') && !r.justificada && <button className="ps-boton-secundario" type="button" onClick={() => abrirRevision(r, 'justificar')}>{r.estado === 'FALTA' ? 'Justificar falta' : 'Justificar tardanza'}</button>}
                 {r.entradaEn && <button className="ps-boton-secundario" type="button" onClick={() => abrirRevision(r, 'corregir')}>Corregir estado</button>}
-              </div></td>
+              </div></td>}
             </tr>)}</tbody>
           </table>
         </div>}
     </section>
 
+    {!administrador && <SolicitudesAsistencia secretaria />}
     {seleccionado && <section className="ps-tarjeta as-seccion as-revision-form" aria-labelledby="titulo-revision">
-      <h2 id="titulo-revision">{modo === 'justificar' ? 'Justificar tardanza' : 'Corregir estado de asistencia'}</h2>
+      <h2 id="titulo-revision">{modo === 'justificar' ? 'Justificar asistencia' : 'Corregir estado de asistencia'}</h2>
       <p><strong>{seleccionado.alumno}</strong> · {seleccionado.fecha.split('-').reverse().join('/')} · Estado actual: {seleccionado.estado}</p>
       {modo === 'corregir' && <label htmlFor="asistencia-estado">Estado correcto
         <select id="asistencia-estado" value={estado} onChange={e => setEstado(e.target.value as 'PUNTUAL' | 'TARDANZA')}>

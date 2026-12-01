@@ -28,6 +28,7 @@ public class MovimientoMatriculaService {
     @Transactional
     @PreAuthorize("hasAuthority('ROLE_SECRETARIA')")
     public Map<String,Object> ejecutar(UUID estudianteId, Solicitud solicitud) {
+        jdbc.queryForList("SELECT pg_advisory_xact_lock(20261202)");
         if (!repository.bloquearEstudiante(estudianteId).orElseThrow(() -> new RecursoNoEncontradoException("Alumno no encontrado.")))
             throw new ConflictoDeDatosException("La cuenta del alumno debe estar activa.");
         var anteriores=jdbc.query("SELECT ciclo_id FROM matriculas WHERE id=? AND estudiante_id=? AND estado='ACTIVA' FOR UPDATE",

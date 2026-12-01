@@ -1,3 +1,5 @@
+import { TablaHorario } from './HorarioSemanal'
+import type { Bloque } from './HorarioSemanal'
 import { useEffect, useId, useState } from 'react'
 import { consultar, ErrorApi } from '../lib/api'
 import './FichaEstudiante.css'
@@ -20,6 +22,7 @@ type Matricula = {
   codigoTurno: string
   nombreTurno: string
   horarios: Horario[]
+  bloques: Bloque[]
 }
 
 type Respuesta = {
@@ -196,7 +199,8 @@ export default function MatriculaAcademica({ ruta }: Props) {
             </div>
           </dl>
 
-          <h4>Horarios actuales del turno</h4>
+          <TablaHorario bloques={matricula.bloques ?? []} />
+          <h4>Horarios de acceso del turno</h4>
           <p className="fe-ayuda">
             Horas de entrada y salida de la academia · Hora de Lima.
           </p>

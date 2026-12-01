@@ -1,5 +1,7 @@
 # Academia Círculo
 
+**Estado de la continuación (1/12/2026):** consultar [entrega a otra IA](docs/ENTREGA_A_OTRA_IA.md) para funciones implementadas, pruebas y pendientes actuales, y [publicación manual](docs/PUBLICACION.md). Los apartados antiguos siguientes describen hitos previos y no deben usarse como inventario de pendientes.
+
 Sistema académico en desarrollo. Esta rama amplía la base del Avance 3 con cuentas, matrículas, pagos y asistencia. El estado detallado está en [docs/ALCANCE_ACORDADO.md](docs/ALCANCE_ACORDADO.md).
 
 ## Estructura

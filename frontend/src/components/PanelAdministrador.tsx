@@ -1,3 +1,5 @@
+import HorarioSemanal from './HorarioSemanal'
+import AsistenciaSecretaria from './AsistenciaSecretaria'
 import { useState } from 'react'
 import DashboardAdministrador from './DashboardAdministrador'
 import Pagos from './Pagos'
@@ -21,7 +23,8 @@ export default function PanelAdministrador({
   errorSesion,
   onSalir,
 }: Props) {
-  const [seccion, setSeccion] = useState<'inicio' | 'personal' | 'ciclos' | 'pagos' | 'ranking'>('inicio')
+  const [seccion, setSeccion] = useState<'inicio' | 'personal' | 'ciclos' | 'pagos' | 'ranking' | 'asistencia'>('inicio')
+  const [cicloHorario,setCicloHorario] = useState<string|null>(null)
   const iniciales = [
     sesion.nombres.trim().charAt(0),
     sesion.apellidos.trim().charAt(0),
@@ -41,7 +44,7 @@ export default function PanelAdministrador({
         <p className="ps-menu-titulo">ADMINISTRACIÓN</p>
 
         <nav className="ps-navegacion" aria-label="Secciones disponibles">
-          {([['inicio','Inicio'],['personal','Personal'],['ciclos','Ciclos'],['pagos','Mensualidades y pagos'],['ranking','Ranking académico']] as const).map(([id,titulo]) => <button key={id} type="button" className={`ps-menu-opcion ${seccion === id ? 'ps-menu-activo' : ''}`} aria-current={seccion === id ? 'page' : undefined} onClick={() => setSeccion(id)}>{titulo}</button>)}
+          {([['inicio','Inicio'],['personal','Personal'],['ciclos','Ciclos'],['pagos','Mensualidades y pagos'],['ranking','Ranking académico'],['asistencia','Asistencia y reportes']] as const).map(([id,titulo]) => <button key={id} type="button" className={`ps-menu-opcion ${seccion === id ? 'ps-menu-activo' : ''}`} aria-current={seccion === id ? 'page' : undefined} onClick={() => setSeccion(id)}>{titulo}</button>)}
         </nav>
 
         <div className="ps-lateral-pie">
@@ -77,6 +80,7 @@ export default function PanelAdministrador({
           {seccion === 'inicio' && <DashboardAdministrador />}
           {seccion === 'personal' && <CrearPersonal />}
           {seccion === 'pagos' && <Pagos administrador />}
+          {seccion === 'asistencia' && <AsistenciaSecretaria administrador />}
           {seccion === 'ranking' && <RankingAdministrador />}
           {errorSesion && (
             <div className="ps-error" role="alert">
@@ -84,7 +88,7 @@ export default function PanelAdministrador({
             </div>
           )}
 
-          {seccion === 'ciclos' && <ListadoCiclos ruta="/api/admin/ciclos" />}
+          {seccion === 'ciclos' && <><ListadoCiclos ruta="/api/admin/ciclos" onVerTurnos={c=>setCicloHorario(c.cicloId)} />{cicloHorario&&<HorarioSemanal cicloId={cicloHorario}/>}</>}
 
           <footer className="ps-pie">
             Academia Círculo · Sistema académico

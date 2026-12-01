@@ -18,7 +18,8 @@ public record MatriculaAcademicaResponse(
             LocalDate fechaFin,
             String codigoTurno,
             String nombreTurno,
-            List<HorarioResponse> horarios) {
+            List<HorarioResponse> horarios,
+            List<com.academiacirculo.academia.ciclos.service.HorarioSemanalService.Bloque> bloques) {
     }
 
     public static MatriculaAcademicaResponse desde(
@@ -39,6 +40,6 @@ public record MatriculaAcademicaResponse(
                         origen.fechaFin(),
                         origen.codigoTurno(),
                         origen.nombreTurno(),
-                        origen.horarios()));
+                        origen.horarios(), origen.bloques()));
     }
 }

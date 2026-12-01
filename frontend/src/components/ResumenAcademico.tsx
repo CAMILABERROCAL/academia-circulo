@@ -1,0 +1,10 @@
+import { useEffect, useState } from 'react'
+import { consultar } from '../lib/api'
+type Resumen={mes:string;asistencia:Record<string,number>;justificadas:number;publicaciones:{ciclo:string;semana:number;alumnos:number;promedio:number}[]}
+export default function ResumenAcademico(){
+ const [mes,setMes]=useState(()=>{const p=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Lima',year:'numeric',month:'2-digit'}).formatToParts(new Date());return `${p.find(x=>x.type==='year')?.value}-${p.find(x=>x.type==='month')?.value}`})
+ const [datos,setDatos]=useState<Resumen|null>(null);const [error,setError]=useState('')
+ useEffect(()=>{const a=new AbortController();consultar<Resumen>(`/api/admin/resumen-academico?mes=${mes}`,a.signal).then(d=>{if(!a.signal.aborted){setDatos(d);setError('')}}).catch(e=>{if(!a.signal.aborted)setError(e.message)});return()=>a.abort()},[mes])
+ const total=Object.values(datos?.asistencia??{}).reduce((a,b)=>a+b,0)
+ return <section className="pagos-form"><h2>Asistencia y resultados académicos</h2><label>Mes<input type="month" value={mes} onChange={e=>setMes(e.target.value)}/></label>{error&&<p role="alert">{error}</p>}{datos?.mes===mes&&<><div className="pagos-resumen">{Object.entries(datos.asistencia).map(([estado,n])=><article key={estado}><small>{estado}</small><strong>{n}</strong><progress value={n} max={Math.max(1,total)} aria-label={`${estado}: ${n} de ${total}`}/></article>)}</div><p>{datos.justificadas} registros justificados. Las faltas se calculan al cerrar el horario del día.</p><h3>Publicaciones del mes</h3>{datos.publicaciones.length===0?<p>No hay notas publicadas en este mes.</p>:<div className="ps-tabla-contenedor"><table className="ps-tabla"><thead><tr><th>Ciclo</th><th>Semana</th><th>Alumnos</th><th>Promedio / 2000</th></tr></thead><tbody>{datos.publicaciones.map(p=><tr key={`${p.ciclo}-${p.semana}`}><td>{p.ciclo}</td><td>{p.semana}</td><td>{p.alumnos}</td><td>{p.promedio}</td></tr>)}</tbody></table></div>}<p>Consulta los puestos individuales y su historial en Ranking académico.</p></>}</section>
+}

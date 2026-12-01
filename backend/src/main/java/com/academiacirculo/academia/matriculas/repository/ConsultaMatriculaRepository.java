@@ -17,9 +17,10 @@ import com.academiacirculo.academia.matriculas.dto.ConsultaMatriculaResponse.Mat
 public class ConsultaMatriculaRepository {
 
     private final JdbcTemplate jdbcTemplate;
+    private final com.academiacirculo.academia.ciclos.service.HorarioSemanalService semanal;
 
-    public ConsultaMatriculaRepository(JdbcTemplate jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
+    public ConsultaMatriculaRepository(JdbcTemplate jdbcTemplate, com.academiacirculo.academia.ciclos.service.HorarioSemanalService semanal) {
+        this.jdbcTemplate = jdbcTemplate; this.semanal=semanal;
     }
 
     public boolean existeEstudiante(UUID estudianteId) {
@@ -41,7 +42,7 @@ public class ConsultaMatriculaRepository {
     public Optional<Matricula> buscarActiva(UUID estudianteId) {
         String sql = """
                 SELECT
-                    m.id AS matricula_id,
+                    m.id AS matricula_id, c.id AS ciclo_id,
                     m.codigo AS codigo_matricula,
                     m.estado,
                     m.fecha_matricula,
@@ -89,6 +90,7 @@ public class ConsultaMatriculaRepository {
                         return Optional.<Matricula>empty();
                     }
 
+                    UUID cicloId = rs.getObject("ciclo_id", UUID.class);
                     UUID matriculaId = rs.getObject(
                             "matricula_id", UUID.class);
                     String codigoMatricula = rs.getString(
@@ -138,7 +140,7 @@ public class ConsultaMatriculaRepository {
                             nombreTurno,
                             registradoPor,
                             registradoEn,
-                            List.copyOf(horarios)));
+                            List.copyOf(horarios), semanal.bloques(cicloId)));
                 },
                 estudianteId);
     }

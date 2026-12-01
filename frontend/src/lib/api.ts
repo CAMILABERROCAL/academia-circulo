@@ -117,3 +117,9 @@ export async function consultar<T>(
 
   return respuesta.json() as Promise<T>
 }
+export async function subirFormulario<T>(ruta: string, datos: FormData): Promise<T> {
+ const token = await obtenerCsrf()
+ const respuesta = await fetch(ruta, { method: 'POST', credentials: 'include', headers: { 'X-XSRF-TOKEN': token }, body: datos })
+ await comprobarRespuesta(respuesta)
+ return respuesta.json() as Promise<T>
+}

@@ -1,3 +1,4 @@
+import HorarioSemanal from './HorarioSemanal'
 import { useEffect, useRef, useState } from 'react'
 import { consultar, ErrorApi } from '../lib/api'
 import './FichaEstudiante.css'
@@ -104,7 +105,7 @@ export default function TurnosDelCiclo({
     >
       <header className="fe-cabecera">
         <div>
-          <p className="fe-antetitulo">DIRECCIÓN</p>
+          <p className="fe-antetitulo">SECRETARÍA</p>
           <h2 id="tc-titulo">Turnos y horarios</h2>
         </div>
         <button
@@ -124,6 +125,7 @@ export default function TurnosDelCiclo({
             {aviso}
           </div>
         )}
+        <HorarioSemanal cicloId={cicloId} editable />
         <p className="fe-ayuda">
           Ciclo: <strong>{nombreCiclo}</strong>. Horas de Lima.
         </p>

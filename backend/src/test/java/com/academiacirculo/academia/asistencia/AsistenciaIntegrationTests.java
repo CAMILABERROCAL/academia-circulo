@@ -20,6 +20,11 @@ class AsistenciaIntegrationTests {
     @Autowired AsistenciaService service;
     @Autowired JdbcTemplate jdbc;
     @Autowired PasswordEncoder encoder;
+    @Autowired com.academiacirculo.academia.notas.service.NotasService notas;
+    @Autowired com.academiacirculo.academia.notas.service.NotasExcelService notasExcel;
+    @Autowired com.academiacirculo.academia.ciclos.service.HorarioSemanalService horarios;
+    @Autowired com.academiacirculo.academia.reportes.ReportesAcademicos reportes;
+    @Autowired SolicitudesAsistenciaService solicitudes;
     @LocalServerPort int port;
     UUID usuario, portero, estudiante, ciclo, turno, matricula;
     final String clave = UUID.randomUUID().toString();
@@ -43,6 +48,10 @@ class AsistenciaIntegrationTests {
     }
     @AfterEach void limpiar() {
         limpiarFinanzas();
+        jdbc.update("DELETE FROM notas_semanales WHERE publicacion_id IN(SELECT id FROM publicaciones_notas WHERE ciclo_id=?)",ciclo);
+        jdbc.update("DELETE FROM publicaciones_notas WHERE ciclo_id=?",ciclo);
+        jdbc.update("DELETE FROM cambios_horario WHERE ciclo_id=?",ciclo);
+        jdbc.update("DELETE FROM bloques_horario WHERE ciclo_id=?",ciclo);
         jdbc.update("DELETE FROM movimientos_matricula WHERE estudiante_id=?",estudiante);
         jdbc.update("DELETE FROM matriculas WHERE estudiante_id=? AND id<>?",estudiante,matricula);
         jdbc.update("DELETE FROM asistencia_historial_cambios WHERE asistencia_id IN (SELECT id FROM asistencias_acceso WHERE matricula_id=?)",matricula);
@@ -515,6 +524,101 @@ class AsistenciaIntegrationTests {
         jdbc.update("UPDATE usuarios SET telefono='+51987654321' WHERE id=?",portero);
         assertThrows(org.springframework.dao.DataIntegrityViolationException.class, () ->
             jdbc.update("INSERT INTO usuario_roles(usuario_id,rol_id) SELECT ?,id FROM roles WHERE codigo='ROLE_ESTUDIANTE'",portero));
+    }
+
+    @Test void notasExigenTodosLosValoresYPublicacionEsDefinitiva() {
+        var entrada=new com.academiacirculo.academia.notas.service.NotasService.NotaEntrada(estudiante,null);
+        notas.guardarBorrador(ciclo,1,portero,List.of(entrada));
+        assertThrows(IllegalArgumentException.class,()->notas.publicar(ciclo,1,portero));
+        assertFalse(notas.consultarNotaActual(estudiante).disponible());
+        assertThrows(IllegalArgumentException.class,()->notas.guardarBorrador(ciclo,1,portero,List.of(new com.academiacirculo.academia.notas.service.NotasService.NotaEntrada(estudiante,2001))));
+        notas.guardarBorrador(ciclo,1,portero,List.of(new com.academiacirculo.academia.notas.service.NotasService.NotaEntrada(estudiante,0)));
+        notas.publicar(ciclo,1,portero);
+        assertEquals(0,notas.consultarNotaActual(estudiante).nota());
+        assertThrows(IllegalArgumentException.class,()->notas.guardarBorrador(ciclo,1,portero,List.of(entrada)));
+        assertThrows(IllegalArgumentException.class,()->notas.publicar(ciclo,1,portero));
+        assertNull(notas.obtenerBorrador(ciclo,1).alumnos().getFirst().puesto());
+    }
+    @Test void rankingCompartePuestoConservaHistoriaYExcelSeparaPermisos() throws Exception {
+        UUID otro=UUID.randomUUID(),otraMatricula=UUID.randomUUID();
+        jdbc.update("INSERT INTO estudiantes(id,usuario_id,codigo_estudiante) VALUES (?,?,?)",otro,portero,"T-"+otro.toString().substring(0,8));
+        jdbc.update("INSERT INTO matriculas(id,codigo,estudiante_id,ciclo_id,turno_id,estado,fecha_matricula) VALUES (?,?,?,?,?,'ACTIVA',CURRENT_DATE)",otraMatricula,otraMatricula.toString(),otro,ciclo,turno);
+        try {
+            notas.guardarBorrador(ciclo,1,portero,List.of(new com.academiacirculo.academia.notas.service.NotasService.NotaEntrada(estudiante,1800),new com.academiacirculo.academia.notas.service.NotasService.NotaEntrada(otro,1800)));
+            notas.publicar(ciclo,1,portero);
+            assertTrue(notas.rankingPublicado(ciclo,1).alumnos().stream().allMatch(a->a.puesto()==1));
+            jdbc.update("UPDATE matriculas SET estado='RETIRADA',cerrada_en=CURRENT_TIMESTAMP WHERE id=?",otraMatricula);
+            assertEquals(2,notas.rankingPublicado(ciclo,1).alumnos().size());
+            notas.guardarBorrador(ciclo,2,portero,List.of(new com.academiacirculo.academia.notas.service.NotasService.NotaEntrada(estudiante,1500)));
+            notas.publicar(ciclo,2,portero);
+            assertEquals(1500,notas.consultarNotaActual(estudiante).nota());
+            assertEquals(2,notas.historial(ciclo).size());
+            try(var wb=new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(notasExcel.generar(notas.obtenerBorrador(ciclo,1),false)))){assertEquals("Código",wb.getSheetAt(0).getRow(3).getCell(0).getStringCellValue());}
+            try(var wb=new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(notasExcel.generar(notas.rankingPublicado(ciclo,1),true)))){assertEquals("Puesto",wb.getSheetAt(0).getRow(3).getCell(0).getStringCellValue());}
+        } finally {
+            jdbc.update("DELETE FROM notas_semanales WHERE estudiante_id=?",otro);
+            jdbc.update("DELETE FROM matriculas WHERE id=?",otraMatricula);
+            jdbc.update("DELETE FROM estudiantes WHERE id=?",otro);
+        }
+    }
+    @Test void dosPublicacionesConcurrentesSoloUnaEsAceptada() {
+        notas.guardarBorrador(ciclo,1,portero,List.of(new com.academiacirculo.academia.notas.service.NotasService.NotaEntrada(estudiante,1900)));
+        java.util.function.Supplier<Boolean> publicar=()->{try{notas.publicar(ciclo,1,portero);return true;}catch(IllegalArgumentException e){return false;}};
+        var a=CompletableFuture.supplyAsync(publicar);var b=CompletableFuture.supplyAsync(publicar);
+        assertNotEquals(a.join(),b.join());assertEquals(1,notas.historial(ciclo).size());
+    }
+    @Test void precargaHorarioCompletoYExcepcionesConAuditoria() {
+        horarios.clasificar(ciclo,"ANUAL");
+        var h=horarios.consultar(ciclo);
+        assertEquals(30,h.bloques().size());
+        assertTrue(h.bloques().stream().anyMatch(b->b.dia()==5&&b.inicio().equals(LocalTime.of(18,0))&&b.actividad().equals("Examen general semanal")));
+        var bloque=h.bloques().getFirst();
+        horarios.corregir(ciclo,new com.academiacirculo.academia.ciclos.service.HorarioSemanalService.Bloque(bloque.id(),bloque.dia(),bloque.inicio(),bloque.fin(),"Repaso de Aritmética"),"Repaso previo al examen",portero);
+        assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM cambios_horario WHERE ciclo_id=?",Integer.class,ciclo));
+        assertThrows(ConflictoDeDatosException.class,()->horarios.clasificar(ciclo,"ESCOLAR"));
+        assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM turnos_ciclo WHERE ciclo_id=?",Integer.class,ciclo));
+    }
+    @Test void cambioMatriculaMismoDiaMantieneUnaEntradaYSalida() {
+        var qr=service.generar(usuario);var entrada=service.marcar(qr.contenido(),"ENTRADA",portero);
+        jdbc.update("UPDATE matriculas SET estado='FINALIZADA',cerrada_en=CURRENT_TIMESTAMP WHERE id=?",matricula);
+        UUID nueva=UUID.randomUUID();
+        jdbc.update("INSERT INTO matriculas(id,codigo,estudiante_id,ciclo_id,turno_id,estado,fecha_matricula) VALUES (?,?,?,?,?,'ACTIVA',CURRENT_DATE)",nueva,nueva.toString(),estudiante,ciclo,turno);
+        assertEquals(entrada.registro().id(),service.marcar(qr.contenido(),"ENTRADA",portero).registro().id());
+        assertEquals(entrada.registro().id(),service.marcar(qr.contenido(),"SALIDA",portero).registro().id());
+        assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM asistencias_acceso WHERE estudiante_id=?",Integer.class,estudiante));
+    }
+    @Test void solicitudAdjuntoPrivadoRevisionAtomicaYNoRepetible() throws Exception {
+        var id=service.marcar(service.generar(usuario).contenido(),"ENTRADA",portero).registro().id();
+        jdbc.update("UPDATE asistencias_acceso SET estado='TARDANZA' WHERE id=?",id);
+        byte[] contenido="%PDF-1.7 documento de prueba".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        var archivo=new org.springframework.mock.web.MockMultipartFile("archivo","constancia.pdf","application/pdf",contenido);
+        assertThrows(com.academiacirculo.academia.shared.exception.RecursoNoEncontradoException.class,()->solicitudes.solicitar(id,"Motivo ajeno al alumno",portero,archivo));
+        UUID solicitud=solicitudes.solicitar(id,"Consulta médica registrada",usuario,archivo);
+        assertArrayEquals(contenido,solicitudes.descargar(solicitud,usuario).contenido());
+        assertThrows(com.academiacirculo.academia.shared.exception.RecursoNoEncontradoException.class,()->solicitudes.descargar(solicitud,portero));
+        solicitudes.revisar(solicitud,true,"Constancia verificada por secretaría",portero);
+        assertTrue(service.propias(usuario).getFirst().justificada());
+        assertEquals("APROBADA",solicitudes.listar(usuario).getFirst().estado());
+        assertThrows(ConflictoDeDatosException.class,()->solicitudes.revisar(solicitud,false,"Revisión duplicada no permitida",portero));
+        assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM asistencia_historial_cambios WHERE asistencia_id=?",Integer.class,id));
+    }
+    @Test void adjuntoInvalidoNoCreaSolicitudYReportesProducenExcel() throws Exception {
+        var id=service.marcar(service.generar(usuario).contenido(),"ENTRADA",portero).registro().id();
+        jdbc.update("UPDATE asistencias_acceso SET estado='TARDANZA' WHERE id=?",id);
+        assertThrows(IllegalArgumentException.class,()->solicitudes.solicitar(id,"Consulta médica",usuario,new org.springframework.mock.web.MockMultipartFile("archivo","falso.pdf","application/pdf","<script>".getBytes())));
+        assertTrue(solicitudes.listar(usuario).isEmpty());
+        for(String tipo:List.of("asistencia","matriculas"))try(var wb=new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(reportes.excel(tipo,YearMonth.now(lima).toString())))){assertEquals(1,wb.getNumberOfSheets());assertTrue(wb.getSheetAt(0).getLastRowNum()>=1);}
+    }
+    @Test void reportesSoloAdminQrSecretariaYNotasAlumnoPropias() throws Exception {
+        var sec=secretaria();var alumno=login(usuario);
+        String mes=YearMonth.now(lima).toString();
+        assertEquals(403,sec.send(HttpRequest.newBuilder(URI.create(base()+"/api/admin/reportes/asistencia/excel?mes="+mes)).GET().build(),HttpResponse.BodyHandlers.ofString()).statusCode());
+        assertEquals(403,alumno.send(HttpRequest.newBuilder(URI.create(base()+"/api/admin/notas/ciclos/"+ciclo)).GET().build(),HttpResponse.BodyHandlers.ofString()).statusCode());
+        assertEquals(200,post(sec,"/api/secretaria/estudiantes/"+estudiante+"/qr","{}").statusCode());
+        assertEquals(403,post(alumno,"/api/secretaria/estudiantes/"+estudiante+"/qr","{}").statusCode());
+        notas.guardarBorrador(ciclo,1,portero,List.of(new com.academiacirculo.academia.notas.service.NotasService.NotaEntrada(estudiante,1700)));notas.publicar(ciclo,1,portero);
+        var respuesta=alumno.send(HttpRequest.newBuilder(URI.create(base()+"/api/estudiante/mi-nota")).GET().build(),HttpResponse.BodyHandlers.ofString());
+        assertEquals(200,respuesta.statusCode());assertTrue(respuesta.body().contains("1700"));assertFalse(respuesta.body().contains("alumnos"));
     }
     String base(){return "http://127.0.0.1:"+port;}
     HttpClient login(UUID id) throws Exception {

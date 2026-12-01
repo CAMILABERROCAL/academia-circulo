@@ -45,6 +45,13 @@ public class AsistenciaService {
     }
 
     @Transactional
+    public Qr generarSecretaria(UUID estudiante) {
+        var usuarios=jdbc.query("SELECT usuario_id FROM estudiantes WHERE id=?",(rs,n)->rs.getObject(1,UUID.class),estudiante);
+        if(usuarios.isEmpty()) throw new IllegalArgumentException("Alumno no encontrado.");
+        return generar(usuarios.getFirst());
+    }
+
+    @Transactional
     public Marcacion marcar(String token, String tipo, UUID responsable) {
         return marcarInterno(token, tipo, responsable, "QR");
     }
@@ -127,7 +134,7 @@ public class AsistenciaService {
         if (!a.habilitado()) throw new ConflictoDeDatosException("El alumno, su cuenta, ciclo y turno deben estar habilitados.");
         LocalDate fecha = ahora.atZone(LIMA).toLocalDate();
         if (fecha.isBefore(a.inicio()) || fecha.isAfter(a.fin())) throw new ConflictoDeDatosException("La fecha está fuera del periodo del ciclo.");
-        var existentes = jdbc.queryForList("SELECT id, salida_en, estado FROM asistencias_acceso WHERE matricula_id=? AND fecha=?", a.matricula(), fecha);
+        var existentes = jdbc.queryForList("SELECT id, salida_en, estado FROM asistencias_acceso WHERE estudiante_id=? AND fecha=?", a.estudiante(), fecha);
         UUID id;
         String mensaje;
         if ("ENTRADA".equals(tipo)) {
@@ -206,9 +213,9 @@ public class AsistenciaService {
               )
               AND NOT EXISTS (
                 SELECT 1 FROM asistencias_acceso aa
-                WHERE aa.matricula_id=m.id AND aa.fecha=calendario.dia::date
+                WHERE aa.estudiante_id=m.estudiante_id AND aa.fecha=calendario.dia::date
               )
-            ON CONFLICT (matricula_id, fecha) DO NOTHING
+            ON CONFLICT DO NOTHING
             """, inicio, fin, hoy, hoy);
     }
 

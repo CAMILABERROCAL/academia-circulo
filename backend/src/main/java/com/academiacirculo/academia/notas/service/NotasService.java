@@ -54,6 +54,7 @@ public class NotasService {
             throw new IllegalArgumentException("Debes enviar la tabla de notas.");
         }
 
+        repository.bloquearGestionAcademica();
         repository.crearBorradorSiNoExiste(cicloId, semana, usuarioId);
         PublicacionFila publicacion = bloquear(cicloId, semana);
         validarBorrador(publicacion);
@@ -97,6 +98,7 @@ public class NotasService {
     public PublicacionResponse publicar(
             UUID cicloId, int semana, UUID usuarioId) {
         validarSemana(semana);
+        repository.bloquearGestionAcademica();
         PublicacionFila publicacion = bloquear(cicloId, semana);
         validarBorrador(publicacion);
         repository.bloquearMatriculasActivas(cicloId);

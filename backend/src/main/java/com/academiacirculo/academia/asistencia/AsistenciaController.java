@@ -45,6 +45,11 @@ public class AsistenciaController {
             .body(service.corregir(id, solicitud.estado(), solicitud.motivo(), usuario.getUsuarioId()));
     }
 
+    @PostMapping("/api/secretaria/estudiantes/{id}/qr")
+    @PreAuthorize("hasAuthority('ROLE_SECRETARIA')")
+    public ResponseEntity<AsistenciaService.Qr> qrSecretaria(@PathVariable java.util.UUID id) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.generarSecretaria(id));
+    }
     @PostMapping("/api/estudiante/mi-qr")
     @PreAuthorize("hasAuthority('ROLE_ESTUDIANTE')")
     public ResponseEntity<AsistenciaService.Qr> qr(@AuthenticationPrincipal UsuarioPrincipal usuario) {

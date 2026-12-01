@@ -23,6 +23,7 @@ public record ConsultaMatriculaResponse(
             String nombreTurno,
             String registradoPor,
             OffsetDateTime registradoEn,
-            List<HorarioResponse> horarios) {
+            List<HorarioResponse> horarios,
+            List<com.academiacirculo.academia.ciclos.service.HorarioSemanalService.Bloque> bloques) {
     }
 }

@@ -42,6 +42,7 @@ public class RegistroMatriculaService {
     public MatriculaRegistradaResponse registrar(
             @NotNull @Valid RegistrarMatriculaRequest solicitud) {
 
+        jdbc.queryForList("SELECT pg_advisory_xact_lock(20261202)");
         UUID responsableId = obtenerResponsableId();
 
         boolean estudianteHabilitado = repository
