@@ -141,7 +141,7 @@ public class FichaEstudianteService {
         }
 
         @Transactional(readOnly = true)
-        @PreAuthorize("hasAuthority('ROLE_SECRETARIA')")
+        @PreAuthorize("hasAnyAuthority('ROLE_SECRETARIA', 'ROLE_ADMIN')")
         public PaginaEstudiantesResponse listar(
                         int pagina,
                         int tamanio,
