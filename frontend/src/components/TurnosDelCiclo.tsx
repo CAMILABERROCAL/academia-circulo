@@ -1,6 +1,6 @@
 import HorarioSemanal from './HorarioSemanal'
 import { useEffect, useRef, useState } from 'react'
-import { consultar, ErrorApi } from '../lib/api'
+import { consultar, enviar, ErrorApi } from '../lib/api'
 import './FichaEstudiante.css'
 
 type Horario = {
@@ -50,6 +50,8 @@ export default function TurnosDelCiclo({
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState('')
   const [intento, setIntento] = useState(0)
+  const [edicion, setEdicion] = useState<{ turnoId: string; horarioId: string; diaSemana: number; horaEntrada: string; horaSalida: string; motivo: string } | null>(null)
+  const [guardandoHorario, setGuardandoHorario] = useState(false)
 
   useEffect(() => {
     const elemento = dialogo.current
@@ -92,6 +94,29 @@ export default function TurnosDelCiclo({
     void cargar()
     return () => controlador.abort()
   }, [cicloId, intento])
+
+  async function guardarHorario() {
+    if (!edicion || guardandoHorario || edicion.motivo.trim().length < 5) return
+    if (!edicion.horaEntrada || !edicion.horaSalida || edicion.horaSalida <= edicion.horaEntrada) {
+      setError('La hora de salida debe ser posterior a la entrada.')
+      return
+    }
+    setGuardandoHorario(true)
+    setError('')
+    try {
+      await enviar(
+        '/api/secretaria/turnos/' + encodeURIComponent(edicion.turnoId) + '/horarios/' + encodeURIComponent(edicion.horarioId),
+        { diaSemana: edicion.diaSemana, horaEntrada: edicion.horaEntrada, horaSalida: edicion.horaSalida, motivo: edicion.motivo.trim() },
+        'PUT',
+      )
+      setEdicion(null)
+      setIntento((valor) => valor + 1)
+    } catch (fallo) {
+      setError(fallo instanceof Error ? fallo.message : 'No se pudo actualizar el horario.')
+    } finally {
+      setGuardandoHorario(false)
+    }
+  }
 
   return (
     <dialog
@@ -177,6 +202,7 @@ export default function TurnosDelCiclo({
                         <th scope="col">Día</th>
                         <th scope="col">Entrada</th>
                         <th scope="col">Salida</th>
+                        <th scope="col">Acción</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -185,11 +211,33 @@ export default function TurnosDelCiclo({
                           <td>{DIAS[horario.diaSemana] || 'Día desconocido'}</td>
                           <td>{horario.horaEntrada.slice(0, 5)}</td>
                           <td>{horario.horaSalida.slice(0, 5)}</td>
+                          <td><button type="button" className="ps-boton-secundario" onClick={() => setEdicion({ turnoId: turno.turnoId, horarioId: horario.horarioId, diaSemana: horario.diaSemana, horaEntrada: horario.horaEntrada.slice(0, 5), horaSalida: horario.horaSalida.slice(0, 5), motivo: '' })}>Editar</button></td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
+              )}
+              {edicion?.turnoId === turno.turnoId && (
+                <section className="pagos-form" aria-label="Editar horario del turno">
+                  <h4>Editar entrada y salida</h4>
+                  <label>Día
+                    <select value={edicion.diaSemana} onChange={(evento) => setEdicion({ ...edicion, diaSemana: Number(evento.target.value) })}>
+                      {DIAS.slice(1).map((dia, indice) => <option key={dia} value={indice + 1}>{dia}</option>)}
+                    </select>
+                  </label>
+                  <label>Entrada
+                    <input type="time" step={60} value={edicion.horaEntrada} onChange={(evento) => setEdicion({ ...edicion, horaEntrada: evento.target.value })} />
+                  </label>
+                  <label>Salida
+                    <input type="time" step={60} value={edicion.horaSalida} onChange={(evento) => setEdicion({ ...edicion, horaSalida: evento.target.value })} />
+                  </label>
+                  <label>Motivo del cambio
+                    <textarea maxLength={500} value={edicion.motivo} onChange={(evento) => setEdicion({ ...edicion, motivo: evento.target.value })} />
+                  </label>
+                  <button type="button" className="ps-boton-primario" disabled={guardandoHorario || edicion.motivo.trim().length < 5} onClick={() => void guardarHorario()}>{guardandoHorario ? 'Guardando…' : 'Guardar horario'}</button>
+                  <button type="button" className="ps-boton-secundario" disabled={guardandoHorario} onClick={() => setEdicion(null)}>Cancelar</button>
+                </section>
               )}
             </section>
           ))
