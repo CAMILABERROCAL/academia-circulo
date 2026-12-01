@@ -9,6 +9,8 @@ import './PanelSecretaria.css'
 import CrearPersonal from './CrearPersonal'
 import './Asistencia.css'
 import RankingAdministrador from './RankingAdministrador'
+import AlumnosAdministrador from './AlumnosAdministrador'
+import AuditoriaAdministrador from './AuditoriaAdministrador'
 
 type Props = {
   sesion: Sesion
@@ -23,7 +25,7 @@ export default function PanelAdministrador({
   errorSesion,
   onSalir,
 }: Props) {
-  const [seccion, setSeccion] = useState<'inicio' | 'personal' | 'ciclos' | 'pagos' | 'ranking' | 'asistencia'>('inicio')
+  const [seccion, setSeccion] = useState<'inicio' | 'personal' | 'ciclos' | 'pagos' | 'ranking' | 'asistencia' | 'alumnos' | 'auditoria'>('inicio')
   const [cicloHorario,setCicloHorario] = useState<string|null>(null)
   const iniciales = [
     sesion.nombres.trim().charAt(0),
@@ -44,7 +46,7 @@ export default function PanelAdministrador({
         <p className="ps-menu-titulo">ADMINISTRACIÓN</p>
 
         <nav className="ps-navegacion" aria-label="Secciones disponibles">
-          {([['inicio','Inicio'],['personal','Personal'],['ciclos','Ciclos'],['pagos','Mensualidades y pagos'],['ranking','Ranking académico'],['asistencia','Asistencia y reportes']] as const).map(([id,titulo]) => <button key={id} type="button" className={`ps-menu-opcion ${seccion === id ? 'ps-menu-activo' : ''}`} aria-current={seccion === id ? 'page' : undefined} onClick={() => setSeccion(id)}>{titulo}</button>)}
+          {([['inicio','Inicio'],['alumnos','Alumnos'],['auditoria','Auditoría'],['personal','Personal'],['ciclos','Ciclos'],['pagos','Mensualidades y pagos'],['ranking','Ranking académico'],['asistencia','Asistencia y reportes']] as const).map(([id,titulo]) => <button key={id} type="button" className={`ps-menu-opcion ${seccion === id ? 'ps-menu-activo' : ''}`} aria-current={seccion === id ? 'page' : undefined} onClick={() => setSeccion(id)}>{titulo}</button>)}
         </nav>
 
         <div className="ps-lateral-pie">
@@ -78,6 +80,8 @@ export default function PanelAdministrador({
 
         <main className="ps-contenido" id="ciclos-admin">
           {seccion === 'inicio' && <DashboardAdministrador />}
+          {seccion === 'alumnos' && <AlumnosAdministrador />}
+          {seccion === 'auditoria' && <AuditoriaAdministrador />}
           {seccion === 'personal' && <CrearPersonal />}
           {seccion === 'pagos' && <Pagos administrador />}
           {seccion === 'asistencia' && <AsistenciaSecretaria administrador />}
