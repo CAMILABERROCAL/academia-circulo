@@ -1,5 +1,5 @@
 import SolicitudesAsistencia from './SolicitudesAsistencia'
-import { useCallback, useEffect, useState } from 'react'
+import { Fragment, useCallback, useEffect, useState } from 'react'
 import { consultar, enviar } from '../lib/api'
 
 type RegistroAsistencia = {
@@ -155,7 +155,7 @@ export default function AsistenciaSecretaria({ administrador = false }: { admini
         : <div className="ps-tabla-contenedor" role="region" aria-label="Asistencia mensual" tabIndex={0}>
           <table className="ps-tabla">
             <thead><tr><th>Fecha</th><th>Alumno</th><th>Ciclo y turno</th><th>Entrada</th><th>Salida</th><th>Estado</th><th>Revisión</th><th>Historial</th>{!administrador && <th>Acciones</th>}</tr></thead>
-            <tbody>{registros.map(r => <tr key={r.id}>
+            <tbody>{registros.map(r => <Fragment key={r.id}><tr>
               <td>{r.fecha.split('-').reverse().join('/')}</td>
               <td><strong>{r.alumno}</strong><small>{r.codigo}</small></td>
               <td>{r.ciclo}<small>{r.turno}</small></td>
@@ -176,7 +176,7 @@ export default function AsistenciaSecretaria({ administrador = false }: { admini
                   {historial.map(c => <tr key={c.id}><td>{new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', dateStyle: 'short', timeStyle: 'short' }).format(new Date(c.creadoEn))}</td><td>{c.accion === 'JUSTIFICACION' ? 'Justificación' : 'Corrección'}</td><td>{c.estadoAnterior}</td><td>{c.estadoNuevo}</td><td>{c.responsable}</td><td>{c.motivo}</td></tr>)}
                 </tbody></table></div>}
             </td></tr>}
-            )}</tbody>
+            </Fragment>)}</tbody>
           </table>
         </div>}
     </section>
