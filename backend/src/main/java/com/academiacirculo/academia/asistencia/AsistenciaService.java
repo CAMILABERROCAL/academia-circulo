@@ -21,6 +21,8 @@ public class AsistenciaService {
     public record Registro(UUID id, String codigo, String alumno, String ciclo, String turno,
             LocalDate fecha, Instant entradaEn, Instant salidaEn, String estado,
             String metodoEntrada, String metodoSalida, boolean justificada, String motivoRevision) {}
+    public record CambioHistorial(UUID id, String accion, String estadoAnterior, String estadoNuevo,
+            String motivo, String responsable, Instant creadoEn) {}
     public record AlumnoPortero(UUID estudianteId, String codigo, String alumno, String ciclo, String turno) {}
     public record Marcacion(String mensaje, Registro registro) {}
     private record Acceso(UUID estudiante, UUID matricula, UUID turno, Instant expira,
@@ -182,6 +184,23 @@ public class AsistenciaService {
         catch (RuntimeException ex) { throw new IllegalArgumentException("El mes debe tener el formato AAAA-MM."); }
         registrarFaltasCerradas(periodo);
         return consultar("a.fecha>=? AND a.fecha<?", periodo.atDay(1), periodo.plusMonths(1).atDay(1));
+    }
+
+    @Transactional(readOnly=true)
+    public List<CambioHistorial> consultarHistorial(UUID asistenciaId) {
+        return jdbc.query("""
+            SELECT h.id, h.accion, h.estado_anterior, h.estado_nuevo, h.motivo,
+                   COALESCE(u.nombres || ' ' || u.apellidos, u.nombre_usuario) responsable,
+                   h.creado_en
+            FROM asistencia_historial_cambios h
+            JOIN usuarios u ON u.id=h.responsable_id
+            WHERE h.asistencia_id=?
+            ORDER BY h.creado_en DESC, h.id DESC
+            """, (rs,n) -> new CambioHistorial(
+                rs.getObject("id", UUID.class), rs.getString("accion"),
+                rs.getString("estado_anterior"), rs.getString("estado_nuevo"),
+                rs.getString("motivo"), rs.getString("responsable"),
+                rs.getTimestamp("creado_en").toInstant()), asistenciaId);
     }
 
     private void registrarFaltasCerradas(YearMonth periodo) {

@@ -29,6 +29,18 @@ public class AsistenciaController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.consultarSecretaria(mes));
     }
 
+    @GetMapping("/api/admin/asistencias")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    public ResponseEntity<List<AsistenciaService.Registro>> consultarAdministrador(@RequestParam String mes) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.consultarSecretaria(mes));
+    }
+
+    @GetMapping("/api/asistencias/{id}/historial")
+    @PreAuthorize("hasAnyAuthority('ROLE_SECRETARIA','ROLE_ADMIN')")
+    public ResponseEntity<List<AsistenciaService.CambioHistorial>> historial(@PathVariable java.util.UUID id) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.consultarHistorial(id));
+    }
+
     @PostMapping("/api/secretaria/asistencias/{id}/justificacion")
     @PreAuthorize("hasAuthority('ROLE_SECRETARIA')")
     public ResponseEntity<AsistenciaService.Registro> justificar(@PathVariable java.util.UUID id,

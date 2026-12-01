@@ -19,6 +19,15 @@ type RegistroAsistencia = {
 }
 
 type ModoRevision = 'justificar' | 'corregir'
+type CambioHistorial = {
+  id: string
+  accion: string
+  estadoAnterior: string
+  estadoNuevo: string
+  motivo: string
+  responsable: string
+  creadoEn: string
+}
 
 function mesLima() {
   const partes = new Intl.DateTimeFormat('en-CA', {
@@ -49,6 +58,9 @@ export default function AsistenciaSecretaria({ administrador = false }: { admini
   const [estado, setEstado] = useState<'PUNTUAL' | 'TARDANZA'>('PUNTUAL')
   const [guardando, setGuardando] = useState(false)
   const [aviso, setAviso] = useState('')
+  const [historialId, setHistorialId] = useState<string | null>(null)
+  const [historial, setHistorial] = useState<CambioHistorial[]>([])
+  const [cargandoHistorial, setCargandoHistorial] = useState(false)
 
   const cargar = useCallback(async (signal?: AbortSignal) => {
     setCargando(true)
@@ -69,6 +81,24 @@ export default function AsistenciaSecretaria({ administrador = false }: { admini
     void cargar(abort.signal)
     return () => abort.abort()
   }, [cargar])
+
+  async function verHistorial(id: string) {
+    if (historialId === id) {
+      setHistorialId(null)
+      return
+    }
+    setHistorialId(id)
+    setHistorial([])
+    setCargandoHistorial(true)
+    try {
+      const datos = await consultar<CambioHistorial[]>(`/api/asistencias/${id}/historial`)
+      setHistorial(datos)
+    } catch (e) {
+      setError(errorTexto(e))
+    } finally {
+      setCargandoHistorial(false)
+    }
+  }
 
   function abrirRevision(registro: RegistroAsistencia, accion: ModoRevision) {
     setSeleccionado(registro)
@@ -124,7 +154,7 @@ export default function AsistenciaSecretaria({ administrador = false }: { admini
         : registros.length === 0 ? <div className="ps-estado"><strong>No hay marcaciones para este mes</strong><p>Los registros aparecerán aquí cuando existan datos de asistencia.</p></div>
         : <div className="ps-tabla-contenedor" role="region" aria-label="Asistencia mensual" tabIndex={0}>
           <table className="ps-tabla">
-            <thead><tr><th>Fecha</th><th>Alumno</th><th>Ciclo y turno</th><th>Entrada</th><th>Salida</th><th>Estado</th><th>Revisión</th>{!administrador && <th>Acciones</th>}</tr></thead>
+            <thead><tr><th>Fecha</th><th>Alumno</th><th>Ciclo y turno</th><th>Entrada</th><th>Salida</th><th>Estado</th><th>Revisión</th><th>Historial</th>{!administrador && <th>Acciones</th>}</tr></thead>
             <tbody>{registros.map(r => <tr key={r.id}>
               <td>{r.fecha.split('-').reverse().join('/')}</td>
               <td><strong>{r.alumno}</strong><small>{r.codigo}</small></td>
@@ -133,10 +163,19 @@ export default function AsistenciaSecretaria({ administrador = false }: { admini
               <td>{horaLima(r.salidaEn)}{r.metodoSalida === 'MANUAL' && <small>Manual</small>}</td>
               <td>{r.estado === 'TARDANZA' ? 'Tardanza' : r.estado === 'FALTA' ? 'Falta' : 'Puntual'}</td>
               <td>{r.justificada ? <span className="as-revision-ok">Justificada</span> : r.motivoRevision ? 'Corregida' : '—'}{r.motivoRevision && <small title={r.motivoRevision}>{r.motivoRevision}</small>}</td>
+              <td><button className="ps-boton-secundario" type="button" onClick={() => void verHistorial(r.id)}>{historialId === r.id ? 'Ocultar' : 'Ver cambios'}</button></td>
               {!administrador && <td><div className="as-acciones-revision">
                 {(r.estado === 'TARDANZA' || r.estado === 'FALTA') && !r.justificada && <button className="ps-boton-secundario" type="button" onClick={() => abrirRevision(r, 'justificar')}>{r.estado === 'FALTA' ? 'Justificar falta' : 'Justificar tardanza'}</button>}
                 {r.entradaEn && <button className="ps-boton-secundario" type="button" onClick={() => abrirRevision(r, 'corregir')}>Corregir estado</button>}
               </div></td>}
+            </tr>
+            {historialId === r.id && <tr key={`${r.id}-historial`}><td colSpan={administrador ? 8 : 9}>
+              {cargandoHistorial ? <p role="status">Consultando historial…</p>
+                : historial.length === 0 ? <p>No hay cambios registrados para esta asistencia.</p>
+                : <div className="ps-tabla-contenedor"><table className="ps-tabla"><thead><tr><th>Fecha del cambio</th><th>Acción</th><th>Estado anterior</th><th>Estado nuevo</th><th>Responsable</th><th>Motivo</th></tr></thead><tbody>
+                  {historial.map(c => <tr key={c.id}><td>{new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', dateStyle: 'short', timeStyle: 'short' }).format(new Date(c.creadoEn))}</td><td>{c.accion === 'JUSTIFICACION' ? 'Justificación' : 'Corrección'}</td><td>{c.estadoAnterior}</td><td>{c.estadoNuevo}</td><td>{c.responsable}</td><td>{c.motivo}</td></tr>)}
+                </tbody></table></div>}
+            </td></tr>}
             </tr>)}</tbody>
           </table>
         </div>}
