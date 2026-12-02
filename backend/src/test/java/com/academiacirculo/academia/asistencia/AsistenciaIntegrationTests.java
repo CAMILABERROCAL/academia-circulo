@@ -621,6 +621,52 @@ class AsistenciaIntegrationTests {
         assertEquals(200,respuesta.statusCode());assertTrue(respuesta.body().contains("1700"));assertFalse(respuesta.body().contains("alumnos"));
     }
     String base(){return "http://127.0.0.1:"+port;}
+    @Test void registroApoderadoCorreoYAlumnoMenorCompleto() throws Exception {
+        var sec=secretaria();
+        String marca=UUID.randomUUID().toString().substring(0,8);
+        String correo="tutor-"+marca+"@example.test";
+        String dni=String.format("%08d",new java.security.SecureRandom().nextInt(100000000));
+        String celular="9"+dni;
+        String cuerpo="""
+            {"nombres":"Tutor","apellidos":"Prueba","dni":"%s","celular":"%s","correo":"%s","passwordTemporal":"Temporal!2026Prueba"}
+            """.formatted(dni,celular,correo.toUpperCase(Locale.ROOT));
+        UUID tutor=null, perfil=null, alumno=null, cuenta=null;
+        String codigo="MENOR-"+marca.toUpperCase(Locale.ROOT);
+        try {
+            assertEquals(400,post(sec,"/api/secretaria/apoderados",cuerpo.replace(correo.toUpperCase(Locale.ROOT),"")).statusCode());
+            assertEquals(400,post(sec,"/api/secretaria/apoderados",cuerpo.replace(correo.toUpperCase(Locale.ROOT),"correo-invalido")).statusCode());
+            var creado=post(sec,"/api/secretaria/apoderados",cuerpo);
+            assertEquals(201,creado.statusCode(),creado.body());
+            assertFalse(creado.body().contains("Temporal!2026Prueba"));
+            tutor=jdbc.queryForObject("SELECT id FROM usuarios WHERE correo=?",UUID.class,correo);
+            perfil=jdbc.queryForObject("SELECT id FROM apoderados WHERE usuario_id=?",UUID.class,tutor);
+            var acceso=post(cliente(),"/api/auth/login","""
+                {"identificador":"%s","password":"Temporal!2026Prueba"}
+                """.formatted(correo));
+            assertEquals(200,acceso.statusCode(),acceso.body());
+            assertTrue(acceso.body().contains("\"debeCambiarPassword\":true"));
+            var duplicado=post(sec,"/api/secretaria/apoderados",cuerpo.replace(dni,"87654321"));
+            assertEquals(409,duplicado.statusCode(),duplicado.body());
+            String ficha="""
+                {"codigoEstudiante":"%s","ficha":{"nombres":"Alumno","apellidos":"Menor","fechaNacimiento":"%s","correo":"alumno-%s@example.test","celular":"%s","direccionReferencial":"Direccion prueba","sigueTratamientoMedico":false}%s}
+                """;
+            String telefono="9"+String.format("%08d",new java.security.SecureRandom().nextInt(100000000));
+            var sinTutor=post(sec,"/api/secretaria/estudiantes",ficha.formatted(codigo,LocalDate.now(lima).minusYears(16),marca,telefono,""));
+            assertEquals(409,sinTutor.statusCode(),sinTutor.body());
+            assertEquals(0,jdbc.queryForObject("SELECT count(*) FROM estudiantes WHERE codigo_estudiante=?",Integer.class,codigo));
+            var conTutor=post(sec,"/api/secretaria/estudiantes",ficha.formatted(codigo,LocalDate.now(lima).minusYears(16),marca,telefono,",\"apoderado\":{\"apoderadoId\":\""+perfil+"\",\"parentesco\":\"MADRE\"}"));
+            assertEquals(201,conTutor.statusCode(),conTutor.body());
+            alumno=jdbc.queryForObject("SELECT id FROM estudiantes WHERE codigo_estudiante=?",UUID.class,codigo);
+            cuenta=jdbc.queryForObject("SELECT usuario_id FROM estudiantes WHERE id=?",UUID.class,alumno);
+            assertEquals(perfil,jdbc.queryForObject("SELECT apoderado_id FROM estudiante_apoderados WHERE estudiante_id=?",UUID.class,alumno));
+        } finally {
+            if(alumno!=null) {jdbc.update("DELETE FROM estudiante_apoderados WHERE estudiante_id=?",alumno);jdbc.update("DELETE FROM estudiantes WHERE id=?",alumno);}
+            if(cuenta!=null)jdbc.update("DELETE FROM usuarios WHERE id=?",cuenta);
+            if(perfil!=null)jdbc.update("DELETE FROM apoderados WHERE id=?",perfil);
+            if(tutor!=null)jdbc.update("DELETE FROM usuarios WHERE id=?",tutor);
+        }
+    }
+
     HttpClient login(UUID id) throws Exception {
         var client=HttpClient.newBuilder().cookieHandler(new CookieManager(null,CookiePolicy.ACCEPT_ALL)).build();
         String path, body;

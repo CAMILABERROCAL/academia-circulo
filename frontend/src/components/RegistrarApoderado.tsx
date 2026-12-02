@@ -73,6 +73,7 @@ export default function RegistrarApoderado({
       apellidos: texto('apellidos'),
       dni: texto('dni'),
       celular: texto('celular'),
+      correo: texto('correo').toLowerCase(),
       passwordTemporal: String(datos.get('passwordTemporal') ?? ''),
     }
 
@@ -218,6 +219,15 @@ export default function RegistrarApoderado({
                 maxLength={12}
                 required
               />
+            </div>
+
+            <div className="fe-ancho-completo">
+              <label htmlFor="rap-correo">Correo de acceso</label>
+              <input id="rap-correo" name="correo" type="email" autoComplete="email"
+                required maxLength={254} aria-describedby="rap-correo-ayuda" />
+              <small id="rap-correo-ayuda" className="ayuda">
+                El apoderado ingresará con este correo y su contraseña. Usa un correo propio, distinto al del alumno.
+              </small>
             </div>
 
             <div className="fe-ancho-completo">

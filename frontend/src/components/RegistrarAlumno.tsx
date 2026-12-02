@@ -221,6 +221,21 @@ const [avisoApoderado, setAvisoApoderado] = useState('')
       return
     }
 
+    const hoyLima = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit',
+    }).format(new Date())
+    if (!ficha.fechaNacimiento || ficha.fechaNacimiento >= hoyLima) {
+      setError('La fecha de nacimiento debe ser anterior a hoy.')
+      return
+    }
+    const [anio, mes, dia] = hoyLima.split('-').map(Number)
+    const [nacimientoAnio, nacimientoMes, nacimientoDia] = ficha.fechaNacimiento.split('-').map(Number)
+    const edad = anio - nacimientoAnio - (mes < nacimientoMes || (mes === nacimientoMes && dia < nacimientoDia) ? 1 : 0)
+    if (edad < 18 && !seleccionado) {
+      setError('El alumno es menor de edad. Registra o selecciona un apoderado y elige su parentesco antes de guardar.')
+      return
+    }
+
     if (seleccionado && !parentesco) {
       setError('Selecciona el parentesco del apoderado.')
       return
@@ -370,7 +385,7 @@ const [avisoApoderado, setAvisoApoderado] = useState('')
                 </select>
               </div>
 
-              <p className="fe-ayuda">El sistema generará una contraseña temporal al registrar al alumno.</p>
+              <p className="fe-ayuda">El alumno ingresará con su celular. El sistema generará una contraseña temporal al registrarlo.</p>
 
               <section className="ra-apoderado fe-ancho-completo">
                 <h3>Apoderado</h3>
@@ -562,7 +577,7 @@ const [avisoApoderado, setAvisoApoderado] = useState('')
             setErrorBusqueda('')
             setError('')
             setAvisoApoderado(
-              'Apoderado registrado y seleccionado. Elige su parentesco con el alumno.',
+              'Apoderado registrado y seleccionado. Conserva su correo y contraseña temporal. Elige su parentesco con el alumno.',
             )
 
             modificado.current = true

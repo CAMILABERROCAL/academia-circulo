@@ -72,7 +72,7 @@ public class RegistroApoderadoService {
 
         var cuenta = usuarioService.crear(new CrearUsuarioRequest(
                 nombreUsuario,
-                null,
+                solicitud.correo(),
                 solicitud.passwordTemporal(),
                 solicitud.nombres(),
                 solicitud.apellidos(),
