@@ -1,3 +1,4 @@
+import { mesAcademico } from '../lib/periodos'
 import { TablaHorario } from './HorarioSemanal'
 import type { Bloque } from './HorarioSemanal'
 import { useEffect, useState } from 'react'
@@ -197,12 +198,12 @@ export default function MatriculaActual({ estudianteId }: Props) {
 
             <div>
               <dt>Inicio del ciclo</dt>
-              <dd>{mostrarFecha(matricula.fechaInicio)}</dd>
+              <dd>{mesAcademico(matricula.fechaInicio)}</dd>
             </div>
 
             <div>
               <dt>Fin del ciclo</dt>
-              <dd>{mostrarFecha(matricula.fechaFin)}</dd>
+              <dd>{mesAcademico(matricula.fechaFin)}</dd>
             </div>
 
             <div className="fe-ancho-completo">

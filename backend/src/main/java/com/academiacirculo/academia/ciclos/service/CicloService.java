@@ -18,7 +18,7 @@ public class CicloService {
         this.cicloRepository = cicloRepository;
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_SECRETARIA')")
     public List<CicloResponse> listar(int pagina, int tamanio) {
         if (pagina < 0) {
@@ -30,6 +30,8 @@ public class CicloService {
             throw new IllegalArgumentException(
                     "El tamaño de página debe estar entre 1 y 100.");
         }
+
+        cicloRepository.asegurarCalendario();
 
         long desplazamiento = (long) pagina * tamanio;
 

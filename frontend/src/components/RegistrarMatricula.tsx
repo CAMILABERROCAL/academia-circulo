@@ -1,3 +1,4 @@
+import { mesAcademico } from '../lib/periodos'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { consultar, enviar, ErrorApi } from '../lib/api'
@@ -56,10 +57,6 @@ const DIAS = [
   'Sábado',
   'Domingo',
 ]
-
-function fechaVisible(fecha: string) {
-  return fecha.split('-').reverse().join('/')
-}
 
 function mensajeError(fallo: unknown) {
   if (fallo instanceof ErrorApi && fallo.estado === 401) {
@@ -165,12 +162,9 @@ export default function RegistrarMatricula({ alumno, onCerrar, movimiento }: Pro
         )
 
         if (!controlador.signal.aborted) {
-          setTurnos(
-            datos.filter(
-              (turno) =>
-                turno.estado === 'ACTIVO' && turno.horarios.length > 0,
-            ),
-          )
+          const disponibles = datos.filter(turno => turno.estado === 'ACTIVO' && turno.horarios.length > 0)
+          setTurnos(disponibles)
+          setTurnoId(disponibles.length === 1 ? disponibles[0].turnoId : '')
         }
       } catch (fallo) {
         if (!controlador.signal.aborted) {
@@ -352,7 +346,7 @@ export default function RegistrarMatricula({ alumno, onCerrar, movimiento }: Pro
                   </option>
                   {ciclos.map((elemento) => (
                     <option key={elemento.cicloId} value={elemento.cicloId}>
-                      {elemento.codigo} — {elemento.nombre}
+                      {elemento.nombre}
                     </option>
                   ))}
                 </select>
@@ -376,8 +370,8 @@ export default function RegistrarMatricula({ alumno, onCerrar, movimiento }: Pro
 
                 {ciclo && (
                   <p>
-                    Del {fechaVisible(ciclo.fechaInicio)} al{' '}
-                    {fechaVisible(ciclo.fechaFin)}.
+                    Desde {mesAcademico(ciclo.fechaInicio)} hasta{' '}
+                    {mesAcademico(ciclo.fechaFin)}.
                   </p>
                 )}
               </div>
@@ -401,7 +395,7 @@ export default function RegistrarMatricula({ alumno, onCerrar, movimiento }: Pro
                   </option>
                   {turnos.map((elemento) => (
                     <option key={elemento.turnoId} value={elemento.turnoId}>
-                      {elemento.codigo} — {elemento.nombre}
+                      {elemento.nombre}
                     </option>
                   ))}
                 </select>

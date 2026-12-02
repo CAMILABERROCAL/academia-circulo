@@ -42,7 +42,9 @@ public class RegistroMatriculaRepository {
 
     public Optional<String> bloquearCiclo(UUID cicloId) {
         String sql = """
-                SELECT estado
+                SELECT CASE WHEN automatico AND estado<>'CANCELADO'
+                            AND fecha_fin < (CURRENT_TIMESTAMP AT TIME ZONE 'America/Lima')::DATE
+                            THEN 'FINALIZADO' ELSE estado END AS estado
                 FROM ciclos
                 WHERE id = ?
                 FOR UPDATE

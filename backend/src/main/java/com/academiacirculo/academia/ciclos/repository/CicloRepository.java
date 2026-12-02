@@ -18,6 +18,10 @@ public class CicloRepository {
         this.jdbcTemplate = jdbcTemplate;
     }
 
+    public void asegurarCalendario() {
+        jdbcTemplate.execute("SELECT asegurar_ciclos_calendario((CURRENT_TIMESTAMP AT TIME ZONE 'America/Lima')::DATE)");
+    }
+
     public List<CicloResponse> listar(
             int tamanio,
             long desplazamiento) {
@@ -32,7 +36,9 @@ public class CicloRepository {
                        duracion_meses,
                        estado
                 FROM ciclos
-                ORDER BY fecha_inicio DESC, codigo, id
+                ORDER BY CASE estado WHEN 'ACTIVO' THEN 0 WHEN 'PLANIFICADO' THEN 1 ELSE 2 END,
+                         CASE WHEN estado IN ('ACTIVO','PLANIFICADO') THEN fecha_inicio END ASC,
+                         fecha_inicio DESC, codigo, id
                 LIMIT ? OFFSET ?
                 """;
 

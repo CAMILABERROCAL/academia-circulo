@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { consultar, ErrorApi } from '../lib/api'
+import { mesAcademico } from '../lib/periodos'
 
 type Ciclo = {
   cicloId: string
@@ -15,8 +16,7 @@ type Ciclo = {
 const TAMANIO = 10
 
 function mostrarFecha(fecha: string): string {
-  const partes = fecha.split('-')
-  return partes.length === 3 ? `${partes[2]}/${partes[1]}/${partes[0]}` : fecha
+  return mesAcademico(fecha)
 }
 
 function mostrarEstado(estado: string): string {
@@ -82,11 +82,11 @@ export default function ListadoCiclos({ ruta = '/api/secretaria/ciclos', onVerTu
       <div className="ps-titulo">
         <p className="ps-antetitulo">OFERTA ACADÉMICA</p>
         <h1>Ciclos</h1>
-        <p>Consulta las fechas, duración y estado de los ciclos registrados.</p>
+        <p>Anual: enero a diciembre. Semestral: enero a junio y julio a noviembre. Escolar: un período por mes.</p>
       </div>
       <section className="ps-tarjeta" aria-labelledby="titulo-ciclos">
         <div className="ps-tarjeta-cabecera">
-          <div><h2 id="titulo-ciclos">Listado de ciclos</h2><p>Los ciclos son gestionados por secretaría.</p></div>
+          <div><h2 id="titulo-ciclos">Listado de ciclos</h2><p>Los ciclos y sus horarios están precargados. Solo selecciona el período al matricular.</p></div>
           <button type="button" className="ps-boton-secundario" disabled={cargando}
             onClick={() => { setPagina(0); setIntento(v => v + 1) }}>Actualizar</button>
         </div>
@@ -95,7 +95,7 @@ export default function ListadoCiclos({ ruta = '/api/secretaria/ciclos', onVerTu
             : error ? <div className="ps-estado"><p className="ps-error" role="alert">{error}</p>
               <button type="button" className="ps-boton-secundario" onClick={() => setIntento(v => v + 1)}>Reintentar</button></div>
               : ciclos.length === 0 ? <div className="ps-estado"><strong>{pagina === 0 ? 'Todavía no hay ciclos registrados' : 'No hay más ciclos en esta página'}</strong>
-                <p>{pagina === 0 ? 'Los ciclos aparecerán cuando secretaría los registre.' : 'Puedes volver a la página anterior.'}</p></div>
+                <p>{pagina === 0 ? 'Actualiza para consultar los períodos disponibles.' : 'Puedes volver a la página anterior.'}</p></div>
                 : <div className="ps-tabla-contenedor" role="region" aria-label="Listado de ciclos" tabIndex={0}>
                   <table className="ps-tabla"><thead><tr>
                     <th scope="col">Código</th><th scope="col">Nombre</th><th scope="col">Tipo</th>
